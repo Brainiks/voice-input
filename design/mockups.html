@@ -1,0 +1,1704 @@
+﻿<!DOCTYPE html>
+<html lang="ru" data-theme="dark" data-concept="aurora">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Голосовой ввод — 3 варианта дизайна</title>
+<style>
+:root{
+  --ink:#f4f7fb; --ink-2:#b9c4d6; --ink-3:#8b97ab;
+  --glass:rgba(255,255,255,.07); --glass-2:rgba(255,255,255,.12);
+  --stroke:rgba(255,255,255,.16); --stroke-2:rgba(255,255,255,.30);
+  --accent:#7dd3fc; --accent-2:#a78bfa; --warm:#f2b880;
+  --sheet:rgba(16,19,26,.55); --card:rgba(255,255,255,.05);
+  --field:rgba(8,10,14,.45);
+  --shadow:0 24px 60px -24px rgba(0,0,0,.9);
+  --radius:22px;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --ink:#0c1118; --ink-2:#3c4757; --ink-3:#6b7789;
+  --glass:rgba(255,255,255,.78); --glass-2:rgba(255,255,255,.95);
+  --stroke:rgba(18,32,55,.13); --stroke-2:rgba(18,32,55,.07);
+  --accent:#0d7ea8; --accent-2:#6b4ee6; --warm:#b56b28;
+  --sheet:rgba(255,255,255,.84); --card:rgba(255,255,255,.8);
+  --field:rgba(255,255,255,.92);
+  --shadow:0 24px 60px -28px rgba(24,36,56,.45);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif;
+  background:#06080c; color:var(--ink);
+  min-height:100vh; -webkit-font-smoothing:antialiased;
+  transition:background .5s ease,color .5s ease;
+}
+:root[data-theme="light"] body{background:#f7f9fd}
+
+/* ---------- фон-«жидкость» ---------- */
+.blobs{position:fixed; inset:-20vmax; z-index:0; pointer-events:none; filter:saturate(115%)}
+.blob{position:absolute; border-radius:50%; filter:blur(70px); opacity:.85; mix-blend-mode:screen; animation:drift 26s ease-in-out infinite}
+:root[data-theme="light"] .blob{mix-blend-mode:multiply; opacity:.3; filter:blur(90px)}
+.b1{width:46vmax;height:46vmax; left:2%; top:-6%; background:radial-gradient(circle,#1f6bff,#0b2d7a 60%,transparent 72%)}
+.b2{width:40vmax;height:40vmax; right:4%; top:6%; background:radial-gradient(circle,#a04bff,#3d1a7a 60%,transparent 72%); animation-delay:-8s}
+.b3{width:50vmax;height:50vmax; left:26%; bottom:-22%; background:radial-gradient(circle,#00c8c8,#04484f 60%,transparent 72%); animation-delay:-16s}
+:root[data-theme="light"] .b1{background:radial-gradient(circle,#83b6ff,transparent 68%)}
+:root[data-theme="light"] .b2{background:radial-gradient(circle,#e6b8ff,#bde0ff 55%,transparent 70%)}
+:root[data-theme="light"] .b3{background:radial-gradient(circle,#a8f0e4,#cfe4ff 55%,transparent 70%)}
+@keyframes drift{
+  0%,100%{transform:translate3d(0,0,0) scale(1)}
+  33%{transform:translate3d(4vmax,-3vmax,0) scale(1.08)}
+  66%{transform:translate3d(-3vmax,4vmax,0) scale(.95)}
+}
+
+/* ---------- обвязка страницы ---------- */
+.wrap{position:relative; z-index:1; max-width:1180px; margin:0 auto; padding:34px 22px 70px}
+header.top{display:flex; flex-wrap:wrap; gap:18px; align-items:flex-end; justify-content:space-between; margin-bottom:26px}
+.kicker{font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--ink-3); margin:0 0 10px}
+h1{font-size:clamp(24px,3.4vw,38px); line-height:1.1; margin:0; font-weight:640; letter-spacing:-.02em}
+h1 span{color:var(--ink-3); font-weight:420}
+.controls{display:flex; flex-wrap:wrap; gap:10px; align-items:center}
+
+.pill{
+  display:inline-flex; gap:2px; padding:4px; border-radius:999px;
+  background:var(--glass); border:1px solid var(--stroke);
+  backdrop-filter:blur(18px) saturate(160%); -webkit-backdrop-filter:blur(18px) saturate(160%);
+  box-shadow:inset 0 1px 0 var(--stroke-2), 0 8px 24px -12px rgba(0,0,0,.6);
+}
+.pill button{
+  appearance:none; border:0; cursor:pointer; font:inherit; font-size:13.5px;
+  color:var(--ink-2); background:transparent; padding:9px 15px; border-radius:999px;
+  transition:color .25s, background .25s, box-shadow .25s;
+}
+.pill button:hover{color:var(--ink)}
+.pill button[aria-pressed="true"]{
+  color:var(--ink); background:var(--glass-2);
+  box-shadow:inset 0 1px 0 var(--stroke-2), 0 4px 14px -6px rgba(0,0,0,.5);
+}
+.pill button:focus-visible, .icon-btn:focus-visible, .record:focus-visible, .key:focus-visible, .seg button:focus-visible{
+  outline:2px solid var(--accent); outline-offset:2px;
+}
+
+.stage{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,340px); gap:34px; align-items:start}
+.phones{display:flex; gap:26px; flex-wrap:wrap; justify-content:center}
+
+/* ---------- телефон ---------- */
+.phone{
+  width:300px; height:606px; border-radius:42px; position:relative; flex:0 0 auto;
+  padding:10px; isolation:isolate;
+  background:linear-gradient(155deg, rgba(255,255,255,.22), rgba(255,255,255,.03) 40%, rgba(255,255,255,.14));
+  box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.35), 0 0 0 1px rgba(255,255,255,.10);
+}
+:root[data-theme="light"] .phone{
+  background:linear-gradient(155deg,#ffffff,#f4f7fc 45%,#ffffff);
+  box-shadow:0 30px 60px -30px rgba(30,45,70,.5), 0 0 0 1px rgba(255,255,255,.95);
+}
+.screen{
+  position:relative; width:100%; height:100%; border-radius:33px; overflow:hidden;
+  display:flex; flex-direction:column;
+  background:rgba(8,10,15,.42);
+  backdrop-filter:blur(28px) saturate(150%); -webkit-backdrop-filter:blur(28px) saturate(150%);
+}
+:root[data-theme="light"] .screen{background:rgba(255,255,255,.5)}
+.screen::after{
+  content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+  background:linear-gradient(160deg, rgba(255,255,255,.20), transparent 34%, transparent 70%, rgba(255,255,255,.08));
+}
+.notch{
+  position:absolute; top:9px; left:50%; transform:translateX(-50%);
+  width:92px; height:22px; border-radius:14px; background:rgba(0,0,0,.55); z-index:6;
+}
+:root[data-theme="light"] .notch{background:rgba(12,17,24,.82)}
+
+/* ---------- шапка экрана ---------- */
+.appbar{display:flex; flex-direction:column; gap:7px; padding:38px 16px 10px; position:relative; z-index:4}
+.appbar-row{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.appbar h2{font-size:17px; margin:0; font-weight:620; letter-spacing:-.01em; white-space:nowrap}
+.badge{
+  font-size:10.5px; padding:4px 9px; border-radius:999px; color:var(--ink-2);
+  background:var(--glass); border:1px solid var(--stroke);
+}
+.icon-btn{
+  width:34px; height:34px; display:grid; place-items:center; border-radius:12px; cursor:pointer;
+  background:var(--glass); border:1px solid var(--stroke); color:var(--ink-2); font-size:15px;
+  transition:color .2s, background .2s;
+}
+.icon-btn:hover{color:var(--ink); background:var(--glass-2)}
+
+.tabs{display:flex; gap:6px; padding:8px 16px 2px; position:relative; z-index:4; justify-content:center}
+.tabs button{
+  flex:0 0 auto; font:inherit; font-size:12.5px; padding:8px 14px; border-radius:11px; cursor:pointer;
+  background:transparent; border:1px solid transparent; color:var(--ink-3); transition:.22s;
+}
+.tabs button[aria-pressed="true"]{background:var(--glass-2); border-color:var(--stroke); color:var(--ink)}
+
+/* ---------- тело экрана ---------- */
+.body{flex:1; overflow-y:auto; overflow-x:hidden; padding:12px 16px 16px; display:flex; flex-direction:column; gap:8px; position:relative; z-index:4; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.16) transparent; overscroll-behavior:contain}
+.field{
+  flex:1; min-height:0; border-radius:16px; padding:12px 13px; font-size:12.5px; line-height:1.55;
+  background:var(--field); border:1px solid var(--stroke); color:var(--ink-2);
+  overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  scrollbar-color:rgba(255,255,255,.18) transparent;
+}
+:root[data-theme="light"] .field{scrollbar-color:rgba(20,30,45,.22) transparent}
+.field::-webkit-scrollbar{width:4px}
+.field::-webkit-scrollbar-thumb{background:var(--stroke-2); border-radius:4px}
+.field .stamp{display:block; font-size:10px; color:var(--ink-3); margin-bottom:6px; letter-spacing:.04em}
+.field p{margin:0 0 8px}
+
+.row{display:flex; gap:8px; align-items:center}
+.key{
+  font:inherit; font-size:12px; padding:8px 12px; border-radius:11px; cursor:pointer;
+  background:var(--glass); border:1px solid var(--stroke); color:var(--ink-2);
+  backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); transition:.2s;
+}
+.key:hover{background:var(--glass-2); color:var(--ink)}
+.key-sm{display:inline-flex; align-items:center; gap:6px; padding:7px 10px; font-size:11.5px; border-radius:10px}
+.key-sm svg{width:13px; height:13px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; opacity:.85}
+.appbar-actions{display:flex; align-items:center; gap:6px}
+.screen-foot{
+  position:relative; z-index:4; padding:0 16px 10px; font-size:9.5px; line-height:1.35; color:var(--ink-3);
+  display:flex; align-items:center; gap:5px; letter-spacing:.01em;
+}
+.screen-foot b{font-weight:600; color:var(--ink-2)}
+.screen-foot .dot{opacity:.5}
+
+/* ---------- клавиатура (IME) ---------- */
+.kb-block{margin-top:40px; padding-top:30px; border-top:1px solid var(--stroke)}
+.kb-head{display:flex; flex-wrap:wrap; gap:12px 24px; align-items:flex-end; justify-content:space-between; margin-bottom:22px}
+.kb-head h2{font-size:clamp(20px,2.6vw,27px); margin:0; font-weight:620; letter-spacing:-.02em}
+.kb-head p{margin:0; font-size:12.5px; color:var(--ink-3); max-width:52ch; line-height:1.5}
+.kb-grid{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,340px); gap:34px; align-items:start}
+.kb-grid .phones{justify-content:center}
+
+.kb-screen .rec-caps{display:inline-flex; width:100%; justify-content:center}
+.kb-screen .rec-fab,.kb-screen .rec-inline{display:none !important}
+
+.chat{flex:1; min-height:0; display:flex; flex-direction:column; gap:7px; justify-content:flex-end; padding:36px 14px 10px; position:relative; z-index:3}
+.chat-head{position:absolute; top:36px; left:14px; right:14px; display:flex; align-items:center; gap:7px; font-size:11.5px; color:var(--ink-3)}
+.chat-head .av{width:18px;height:18px;border-radius:50%;background:linear-gradient(140deg,#5fa8ff,#a06bff)}
+.bubble{max-width:82%; padding:7px 10px; border-radius:13px; font-size:11.5px; line-height:1.42}
+.bubble.in{align-self:flex-start; background:var(--glass); border:1px solid var(--stroke); color:var(--ink-2)}
+.bubble.out{align-self:flex-end; color:#fff; background:linear-gradient(150deg,#2f7bff,#6a3cff); box-shadow:0 8px 18px -10px rgba(70,80,255,.8)}
+.bubble.ghost{align-self:flex-end; color:var(--ink-3); background:var(--field); border:1px dashed var(--stroke-2)}
+
+.kb{
+  position:relative; z-index:4; margin-top:auto; padding:10px 11px 12px;
+  display:flex; flex-direction:column; gap:7px;
+  border-radius:22px 22px 0 0; border-top:1px solid var(--stroke-2);
+  background:var(--sheet); backdrop-filter:blur(26px) saturate(170%); -webkit-backdrop-filter:blur(26px) saturate(170%);
+  box-shadow:inset 0 1px 0 var(--stroke-2), 0 -12px 30px -22px rgba(0,0,0,.9);
+}
+.kb-top{display:flex; align-items:center; gap:7px}
+.kb-btn{
+  flex:0 0 auto; height:40px; padding:0 10px; display:inline-flex; align-items:center; gap:5px;
+  border-radius:12px; border:1px solid var(--stroke); background:var(--glass); color:var(--ink-2);
+  font:inherit; font-size:11px; cursor:pointer; transition:.2s;
+}
+.kb-btn:hover{background:var(--glass-2); color:var(--ink)}
+.kb-btn svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+.kb .rec-row{flex:1; min-height:40px}
+.kb .rec-caps{height:40px; font-size:12px; padding:0 12px}
+.kb .viz{height:32px; border-radius:11px}
+.kb-last{display:none; flex-direction:column; gap:4px; padding:7px 9px; border-radius:12px; background:var(--field); border:1px solid var(--stroke)}
+body.show-last .kb-last{display:flex}
+.kb-last-head{display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:9px; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-3)}
+.kb-last-text{font-size:11px; line-height:1.35; color:var(--ink-2); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical}
+.key-xs{display:inline-flex; align-items:center; gap:4px; padding:3px 7px; font-size:9.5px; letter-spacing:0; text-transform:none; border-radius:7px}
+.key-xs svg{width:10px; height:10px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.kb-foot{font-size:9px; color:var(--ink-3); text-align:center; letter-spacing:.01em}
+.kb-sys{
+  display:flex; align-items:center; justify-content:space-between; padding:4px 12px 0;
+  color:var(--ink-3); opacity:.5; font-size:12px;
+}
+.kb-sys span{display:block}
+.kb-note{font-size:11px; color:var(--ink-3); text-align:center; margin-top:10px; line-height:1.45}
+@media (max-width: 980px){ .kb-grid{grid-template-columns:1fr} }
+
+/* ---------- инструкция ---------- */
+.help-backdrop{
+  position:fixed; inset:0; z-index:60; display:grid; place-items:center; padding:20px;
+  background:rgba(4,6,10,.62); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+}
+.help-backdrop[hidden]{display:none}
+.help-card{
+  width:min(430px,100%); max-height:min(80vh,640px); display:flex; flex-direction:column;
+  border-radius:22px; overflow:hidden;
+  background:var(--sheet); border:1px solid var(--stroke);
+  box-shadow:0 40px 90px -40px rgba(0,0,0,.9), inset 0 1px 0 var(--stroke-2);
+  backdrop-filter:blur(28px) saturate(160%); -webkit-backdrop-filter:blur(28px) saturate(160%);
+}
+.help-head{display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:16px 16px 12px; border-bottom:1px solid var(--stroke)}
+.help-head h3{margin:2px 0 0; font-size:17px; letter-spacing:-.01em}
+.help-body{overflow-y:auto; padding:14px 16px 18px; display:flex; flex-direction:column; gap:13px; font-size:12.5px; line-height:1.55; color:var(--ink-2)}
+.help-body b{color:var(--ink); font-weight:600}
+.steps{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:11px; counter-reset:s}
+.steps li{counter-increment:s; position:relative; padding-left:27px}
+.steps li::before{
+  content:counter(s); position:absolute; left:0; top:1px; width:18px; height:18px; border-radius:50%;
+  display:grid; place-items:center; font-size:10px; font-weight:700; color:#fff;
+  background:linear-gradient(140deg,#2f7bff,#6a3cff 55%,#b03ce0);
+  box-shadow:0 4px 10px -4px rgba(80,80,255,.8);
+}
+.help-path{display:block; margin-top:5px; padding:6px 9px; border-radius:9px; background:var(--field); border:1px solid var(--stroke); font-size:11px; color:var(--ink-2)}
+.help-tip{padding:10px 12px; border-radius:12px; background:var(--glass); border:1px solid var(--stroke); font-size:11.5px; color:var(--ink-3)}
+.help-tip b{color:var(--ink-2)}
+.help-actions{display:flex; gap:8px; flex-wrap:wrap}
+
+/* ---------- всплывающее подтверждение ---------- */
+.toast{
+  position:absolute; left:50%; bottom:104px; transform:translateX(-50%) translateY(4px);
+  z-index:30; padding:8px 14px; border-radius:999px; font-size:11.5px; color:#fff; white-space:nowrap;
+  background:rgba(18,22,30,.94); border:1px solid rgba(255,255,255,.18);
+  box-shadow:0 14px 30px -14px rgba(0,0,0,.9);
+  opacity:0; pointer-events:none; transition:opacity .22s ease, transform .22s ease;
+}
+.toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+:root[data-theme="light"] .toast{background:rgba(18,24,34,.92); border-color:rgba(255,255,255,.2)}
+
+/* поле можно править */
+.field-text:focus{outline:none}
+.field:focus-within{border-color:var(--accent); box-shadow:0 0 0 2px rgba(111,199,255,.16)}
+.field-text{min-height:1px}
+.spacer{flex:1}
+
+.record-wrap{display:flex; justify-content:center; padding:6px 0 2px; position:relative}
+.record{
+  position:relative; width:96px; height:96px; border-radius:50%; border:0; cursor:pointer;
+  color:#fff; font:inherit; font-size:11.5px; font-weight:600; letter-spacing:.02em;
+  background:
+    radial-gradient(120% 120% at 30% 18%, rgba(255,255,255,.55), rgba(255,255,255,0) 42%),
+    radial-gradient(140% 140% at 70% 110%, rgba(255,255,255,.10), rgba(255,255,255,0) 50%),
+    linear-gradient(160deg, #2f7bff 0%, #6a3cff 52%, #b03ce0 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255,255,255,.7), inset 0 -12px 26px rgba(0,0,0,.35),
+    0 18px 40px -14px rgba(80,80,255,.75), 0 0 0 1px rgba(255,255,255,.22);
+  transition:transform .2s, box-shadow .3s;
+}
+.record:hover{transform:translateY(-2px) scale(1.02)}
+.record::before{
+  content:""; position:absolute; inset:8px; border-radius:50%; pointer-events:none;
+  border:1px solid rgba(255,255,255,.28);
+  background:linear-gradient(180deg, rgba(255,255,255,.18), transparent 45%);
+}
+.record i{position:relative; z-index:2; font-style:normal; display:block; line-height:1.25}
+.record i em{font-style:normal; display:block; font-size:19px; margin-bottom:2px}
+/* ---------- кнопка записи: компактные варианты ---------- */
+.rec-row{display:flex; align-items:center; justify-content:center; gap:8px; position:relative; min-height:44px; width:100%}
+.rec-fab,.rec-caps,.rec-inline,.rec-time{display:none}
+.rec-face{display:grid; place-items:center; width:100%; height:100%}
+.rec-face svg{width:20px; height:20px; fill:none; stroke:#fff; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round}
+
+.rec-fab{
+  position:relative; width:52px; height:52px; border-radius:50%; border:0; cursor:pointer; padding:0;
+  background:
+    radial-gradient(120% 120% at 30% 18%, rgba(255,255,255,.55), rgba(255,255,255,0) 42%),
+    linear-gradient(160deg, #2f7bff 0%, #6a3cff 52%, #b03ce0 100%);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.7), 0 12px 26px -10px rgba(80,80,255,.8), 0 0 0 1px rgba(255,255,255,.22);
+  transition:transform .2s, width .28s, border-radius .28s;
+}
+.rec-fab::before{content:""; position:absolute; inset:4px; border-radius:inherit; border:1px solid rgba(255,255,255,.28); pointer-events:none}
+.rec-fab:hover{transform:translateY(-1px) scale(1.03)}
+.rec-fab .rec-ico-stop{display:none}
+.rec-row.is-rec .rec-fab .rec-ico-mic{display:none}
+.rec-row.is-rec .rec-fab .rec-ico-stop{display:grid}
+.rec-ico-stop i{width:14px; height:14px; border-radius:3px; background:#fff; display:block}
+.rec-row.is-rec .rec-fab{animation:recswoop 1.8s ease-in-out infinite}
+
+@keyframes recswoop{0%,100%{box-shadow:inset 0 1px 1px rgba(255,255,255,.7),0 12px 26px -10px rgba(80,80,255,.8),0 0 0 1px rgba(255,255,255,.22)}50%{box-shadow:inset 0 1px 1px rgba(255,255,255,.7),0 12px 32px -8px rgba(190,80,255,.95),0 0 0 1px rgba(255,255,255,.32)}}
+
+.rec-caps{
+  position:relative; display:none; align-items:center; gap:9px; height:46px; padding:0 20px 0 16px;
+  border-radius:999px; border:1px solid rgba(255,255,255,.34); cursor:pointer;
+  color:#fff; font:inherit; font-size:13px; font-weight:600; letter-spacing:.01em; overflow:hidden;
+  background:
+    radial-gradient(120% 160% at 20% 0%, rgba(255,255,255,.55), rgba(255,255,255,0) 45%),
+    linear-gradient(160deg, #2f7bff 0%, #6a3cff 52%, #b03ce0 100%);
+  box-shadow:inset 0 1px 1px rgba(255,255,255,.7), inset 0 -10px 20px rgba(0,0,0,.22), 0 14px 30px -14px rgba(80,80,255,.85);
+  transition:padding .3s, background .3s, box-shadow .3s;
+}
+.caps-dot{width:9px; height:9px; border-radius:50%; background:#fff; box-shadow:0 0 0 0 rgba(255,255,255,.5); transition:.3s; flex:0 0 auto}
+.caps-time{font-variant-numeric:tabular-nums; font-size:12px; opacity:.9}
+.rec-row.is-rec .rec-caps{background:linear-gradient(160deg,#232734,#15171e); border-color:rgba(255,255,255,.22)}
+.rec-row.is-rec .caps-dot{background:#ff5b6e; box-shadow:0 0 0 0 rgba(255,91,110,.5); animation:recblink 1.6s ease-out infinite; border-radius:3px; width:10px; height:10px}
+.rec-row.is-rec .caps-inline{display:block}
+.caps-inline{display:none; width:64px; height:22px; position:relative; overflow:hidden}
+.caps-inline::before{content:""; position:absolute; inset:0; background:
+  repeating-linear-gradient(90deg, rgba(255,255,255,.75) 0 2px, transparent 2px 5px); opacity:.5}
+
+.rec-inline{display:none; width:100%; border:0; background:transparent; padding:0; cursor:pointer}
+.in-pill{
+  position:relative; display:flex; align-items:center; gap:9px; height:42px; padding:0 14px;
+  border-radius:999px; overflow:hidden;
+  background:var(--glass); border:1px solid var(--stroke);
+  backdrop-filter:blur(16px) saturate(150%); -webkit-backdrop-filter:blur(16px) saturate(150%);
+  box-shadow:inset 0 1px 0 var(--stroke-2);
+}
+.in-dot{width:9px; height:9px; border-radius:50%; background:var(--accent); flex:0 0 auto; box-shadow:0 0 0 4px rgba(125,211,252,.18)}
+.in-text{font-size:12px; color:var(--ink-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transition:opacity .3s}
+.in-bar{position:absolute; left:0; top:0; bottom:0; width:0%; background:linear-gradient(90deg, rgba(111,199,255,.28), rgba(139,123,255,.36), rgba(209,116,255,.3)); transition:width .1s linear; pointer-events:none}
+.rec-row.is-rec .in-dot{background:#ff5b6e; box-shadow:0 0 0 4px rgba(255,91,110,.18); animation:recblink 1.6s ease-out infinite}
+.rec-row.is-rec .in-pill{border-color:rgba(255,120,140,.45)}
+.rec-row.is-rec .in-text{opacity:.85}
+
+/* вариант включается атрибутом экрана */
+.screen[data-rec="fab"] .rec-fab{display:block}
+.screen[data-rec="caps"] .rec-caps{display:inline-flex}
+.screen[data-rec="inline"] .rec-inline{display:block}
+.screen[data-rec="fab"] .status,
+.screen[data-rec="caps"] .status{display:none}
+.screen[data-rec="inline"] .status{display:none}
+
+.status{text-align:center; font-size:11px; color:var(--ink-3); display:flex; align-items:center; justify-content:center; gap:7px; min-height:16px}
+.rec-dot{width:6px; height:6px; border-radius:50%; background:#ff5b6e; box-shadow:0 0 0 0 rgba(255,91,110,.6); animation:recblink 1.6s ease-out infinite; flex:0 0 auto}
+.status[data-state="thinking"] .rec-dot{background:var(--accent); animation:none}
+.status[data-state="idle"] .rec-dot{display:none}
+@keyframes recblink{0%{box-shadow:0 0 0 0 rgba(255,91,110,.55)} 70%{box-shadow:0 0 0 7px rgba(255,91,110,0)} 100%{box-shadow:0 0 0 0 rgba(255,91,110,0)}}
+
+/* ---------- визуализаторы громкости ---------- */
+.viz{
+  position:relative; height:38px; flex:0 0 auto; border-radius:14px; display:flex; align-items:center;
+  padding:0 9px; overflow:hidden;
+  background:var(--glass); border:1px solid var(--stroke);
+  backdrop-filter:blur(16px) saturate(150%); -webkit-backdrop-filter:blur(16px) saturate(150%);
+  box-shadow:inset 0 1px 0 var(--stroke-2);
+}
+.viz::after{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(180deg, rgba(255,255,255,.22), transparent 55%);
+}
+@media (max-width: 340px){ .viz{height:32px} }
+.viz svg{display:block; width:100%; height:100%; position:relative; z-index:1}
+.viz .bars,.viz .tape{display:none}
+.viz[data-viz="bars"] .bars{display:flex}
+.viz[data-viz="tape"] .tape{display:flex}
+.viz:not([data-viz="waves"]) svg{display:none}
+.viz:not([data-viz="waves"]):not([data-viz="tape"]) .cap{display:none}
+.viz .wave-line{fill:none; stroke:url(#gradWave); stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+.viz .wave-ghost{fill:none; stroke:url(#gradWave2); stroke-width:1.4; opacity:.45; stroke-linecap:round}
+.viz .cap{position:absolute; right:9px; top:5px; font-size:9px; color:var(--ink-3); z-index:2}
+
+/* полосы */
+.viz[data-viz="bars"] .bars{display:flex; gap:3px; align-items:center; justify-content:center; width:100%; height:100%; position:relative; z-index:2}
+.viz[data-viz="bars"] .bar{
+  flex:1 1 0; min-width:2px; max-width:7px; border-radius:4px;
+  background:linear-gradient(180deg,#9fd8ff,#7b6cff 60%,#b05ce0);
+  transform-origin:center; will-change:transform;
+}
+:root[data-theme="light"] .viz[data-viz="bars"] .bar{background:linear-gradient(180deg,#4aa8ff,#6b4ee6)}
+
+/* лента / эхограмма */
+.viz[data-viz="tape"]{padding:6px 8px}
+.viz[data-viz="tape"] .tape{display:flex; gap:2px; align-items:center; width:100%; height:100%; position:relative; z-index:2}
+.viz[data-viz="tape"] .t{
+  flex:1 1 0; min-width:1px; border-radius:2px;
+  background:linear-gradient(180deg, var(--accent), var(--accent-2));
+  opacity:.9;
+}
+
+/* ореол — привязан к кнопке записи */
+.aura{
+  position:absolute; left:50%; top:50%; width:96px; height:96px; border-radius:50%;
+  transform:translate(-50%,-50%); pointer-events:none; display:none; z-index:0;
+}
+.aura span{
+  position:absolute; inset:0; border-radius:50%;
+  border:1px solid rgba(150,170,255,.55);
+  box-shadow:0 0 22px 2px rgba(120,130,255,.28);
+}
+:root[data-theme="light"] .aura span{border-color:rgba(90,110,220,.4); box-shadow:0 0 22px 2px rgba(90,110,220,.16)}
+.viz[data-viz="aura"] ~ .record-wrap .aura,
+body.viz-aura .aura{display:block}
+.record-wrap{position:relative}
+
+/* ---------- настройки (превью) ---------- */
+.mini{display:flex; flex-direction:column; gap:8px}
+.mini-card{
+  border-radius:14px; padding:8px 10px; background:var(--glass); border:1px solid var(--stroke);
+  backdrop-filter:blur(16px) saturate(150%); -webkit-backdrop-filter:blur(16px) saturate(150%);
+  box-shadow:inset 0 1px 0 var(--stroke-2), 0 4px 12px -8px rgba(16,28,48,.25);
+}
+.mini-row{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.mini-row b{font-size:11.5px; font-weight:600; display:block}
+.mini-row small{font-size:10px; color:var(--ink-3); display:block; margin-top:1px; line-height:1.3}
+.sw{flex:0 0 auto; width:38px; height:22px; border-radius:999px; border:1px solid var(--stroke-2); background:var(--glass-2); position:relative; cursor:pointer}
+.sw::after{content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:var(--ink-3); transition:.25s}
+.sw[aria-checked="true"]{background:linear-gradient(135deg,var(--accent),var(--accent-2)); border-color:transparent}
+.sw[aria-checked="true"]::after{left:18px; background:#fff}
+.seg{display:flex; gap:3px; padding:3px; border-radius:10px; background:var(--field); border:1px solid var(--stroke)}
+.seg button{font:inherit; font-size:10.5px; padding:5px 8px; border:0; border-radius:7px; background:transparent; color:var(--ink-3); cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--glass-2); color:var(--ink); box-shadow:inset 0 1px 0 var(--stroke-2)}
+.section-label{font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-3); padding:2px 2px 0}
+
+/* ---------- док с предпросмотром ---------- */
+.dock{
+  display:flex; flex-direction:column; gap:5px; padding:10px; border-radius:20px; margin-top:-4px;
+  background:var(--sheet); border:1px solid var(--stroke);
+  backdrop-filter:blur(24px) saturate(170%); -webkit-backdrop-filter:blur(24px) saturate(170%);
+  box-shadow:inset 0 1px 0 var(--stroke-2), 0 -8px 30px -18px rgba(0,0,0,.8);
+}
+.dock-head{display:flex; justify-content:space-between; align-items:baseline; font-size:10px; color:var(--ink-3); padding:0 3px}
+.dock-text{font-size:12px; line-height:1.45; padding:0 3px 2px; color:var(--ink)}
+.dock-text s{color:var(--warm); opacity:.75; text-decoration-color:var(--warm)}
+.dock-text b{font-weight:600}
+.dock btns ... {all:unset}
+.dock-actions{display:flex; gap:5px}
+.dock-actions .key{padding:6px 9px; font-size:11px}
+
+/* ---------- правая колонка ---------- */
+.side{display:flex; flex-direction:column; gap:14px}
+.card{
+  border-radius:20px; padding:16px 17px;
+  background:var(--glass); border:1px solid var(--stroke);
+  backdrop-filter:blur(22px) saturate(160%); -webkit-backdrop-filter:blur(22px) saturate(160%);
+  box-shadow:inset 0 1px 0 var(--stroke-2), 0 18px 40px -28px rgba(0,0,0,.8);
+}
+.card h3{margin:0 0 4px; font-size:15px; letter-spacing:-.01em}
+.card .tag{font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); margin:0 0 8px}
+:root[data-theme="light"] .card .tag{color:var(--accent)}
+.card p{margin:0 0 8px; font-size:12.5px; line-height:1.55; color:var(--ink-2)}
+.card ul{margin:0; padding-left:16px; font-size:12.5px; line-height:1.65; color:var(--ink-2)}
+.card ul li::marker{color:var(--accent)}
+.card .note{font-size:11.5px; color:var(--ink-3); border-top:1px solid var(--stroke); padding-top:9px; margin-top:9px}
+
+.footer{margin-top:26px; font-size:12px; color:var(--ink-3); line-height:1.6; max-width:70ch}
+
+/* ---------- плавающая кнопка над полем ввода ---------- */
+:root{--mic-1:#8DE2FF; --mic-2:#A98CFF; --mic-3:#F08BFF}
+:root[data-theme="light"]{--mic-1:#1E8BFF; --mic-2:#6B4EE6; --mic-3:#B92BD6}
+
+.fab-defs{position:absolute; width:0; height:0; overflow:hidden}
+#fabMicGrad stop:nth-of-type(1){stop-color:var(--mic-1)}
+#fabMicGrad stop:nth-of-type(2){stop-color:var(--mic-2)}
+#fabMicGrad stop:nth-of-type(3){stop-color:var(--mic-3)}
+
+.fab-grid{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:22px; align-items:start}
+@media (max-width:1010px){.fab-grid{grid-template-columns:1fr; justify-items:center}}
+.fab-demo{display:flex; flex-direction:column; align-items:center; gap:14px}
+.fab-demo .phone{width:300px}
+.fab-cap{width:300px}
+.fab-screen .chat{padding-bottom:130px}
+
+.compose{
+  position:relative; z-index:5; margin:0 12px 12px; display:flex; align-items:center; gap:8px;
+  padding:9px 10px 9px 13px; border-radius:19px; font-size:11.5px; color:var(--ink-3);
+  background:var(--field); border:1px solid var(--stroke);
+}
+.compose .send{
+  margin-left:auto; width:24px; height:24px; border-radius:50%; display:grid; place-items:center;
+  color:#fff; font-size:11px; background:linear-gradient(150deg,#2f7bff,#6a3cff);
+  box-shadow:0 8px 16px -10px rgba(70,80,255,.9);
+}
+
+.fab-dock{position:absolute; right:12px; bottom:84px; display:flex; align-items:center; z-index:9}
+
+.fbtn{
+  position:relative; width:52px; height:52px; padding:0; border-radius:50%; cursor:pointer;
+  display:grid; place-items:center; color:#fff;
+  border:1px solid rgba(255,255,255,.24);
+  background:linear-gradient(180deg, rgba(28,34,49,.84), rgba(10,14,22,.60));
+  backdrop-filter:blur(16px) saturate(160%); -webkit-backdrop-filter:blur(16px) saturate(160%);
+  box-shadow:0 16px 30px -20px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.22);
+  transition:width .22s ease, margin .22s ease, transform .22s cubic-bezier(.2,.9,.3,1.35),
+             opacity .18s ease, background .2s ease, border-color .2s ease;
+}
+:root[data-theme="light"] .fbtn{
+  background:linear-gradient(180deg, #ffffff, #eef2fa);
+  border-color:rgba(18,32,55,.20);
+  box-shadow:0 16px 30px -20px rgba(24,36,56,.65), inset 0 1px 0 #fff;
+}
+.fbtn svg{width:24px; height:24px; display:block}
+.fbtn:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+.fbtn .i-stop{display:none}
+.stop-sq{display:block; width:11px; height:11px; border-radius:3.5px; background:#fff}
+.fbtn.cancel{color:#FF8E8E}
+.fbtn.ok{color:#79E6AC}
+:root[data-theme="light"] .fbtn.cancel{color:#D9465C}
+:root[data-theme="light"] .fbtn.ok{color:#1E9E63}
+
+.fab-dock.triad .fbtn.side{
+  width:0; opacity:0; border-width:0; margin:0; padding:0; overflow:hidden;
+  transform:scale(.55); pointer-events:none;
+}
+.fab-dock.triad.rec .fbtn.side{
+  width:52px; opacity:1; border-width:1px; margin:0 5px; transform:scale(1); pointer-events:auto;
+}
+
+.fab-dock.fan{position:absolute}
+.fab-dock.fan .fbtn.main{
+  background:linear-gradient(150deg,#6E5BFF,#9B5BFF 55%,#C026D3);
+  border-color:rgba(255,255,255,.34);
+  box-shadow:0 18px 32px -18px rgba(120,80,255,.8), inset 0 1px 0 rgba(255,255,255,.4);
+}
+.fab-dock.fan .fbtn.side{
+  position:absolute; right:0; bottom:0; width:52px; height:52px; margin:0; border-width:1px;
+  opacity:0; transform:translate(0,0) scale(.4); pointer-events:none;
+}
+.fab-dock.fan.rec .fbtn.cancel{opacity:1; transform:translate(-64px,20px) scale(1); pointer-events:auto}
+.fab-dock.fan.rec .fbtn.ok{opacity:1; transform:translate(-20px,-64px) scale(1); pointer-events:auto}
+
+.fab-dock.rec .fbtn.main{
+  background:linear-gradient(180deg, rgba(217,72,63,.95), rgba(137,42,39,.82));
+  border-color:rgba(255,255,255,.45);
+}
+.fab-dock.rec .fbtn.main::after{
+  content:""; position:absolute; inset:-5px; border-radius:50%;
+  border:2px solid rgba(255,91,110,.5); animation:fabPulse 1.5s ease-out infinite;
+}
+.fab-dock.rec .fbtn.main .i-mic{display:none}
+.fab-dock.rec .fbtn.main .i-stop{display:grid; place-items:center}
+@keyframes fabPulse{0%{transform:scale(.92); opacity:.85} 100%{transform:scale(1.16); opacity:0}}
+
+.caps{
+  display:flex; align-items:center; height:52px; width:124px; padding:0 14px 0 4px;
+  border-radius:26px; border:1px solid rgba(255,255,255,.24); overflow:hidden;
+  background:linear-gradient(180deg, rgba(28,34,49,.84), rgba(10,14,22,.60));
+  backdrop-filter:blur(16px) saturate(160%); -webkit-backdrop-filter:blur(16px) saturate(160%);
+  box-shadow:0 16px 30px -20px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.22);
+  transition:width .24s cubic-bezier(.2,.9,.3,1.1), border-color .2s ease, background .2s ease;
+}
+:root[data-theme="light"] .caps{
+  background:linear-gradient(180deg, #ffffff, #eef2fa);
+  border-color:rgba(18,32,55,.20);
+  box-shadow:0 16px 30px -20px rgba(24,36,56,.65), inset 0 1px 0 #fff;
+}
+.fab-dock.rec .caps{width:196px; border-color:rgba(255,91,110,.40)}
+.caps-start{
+  display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 8px;
+  border:0; background:transparent; color:var(--ink); font:inherit; font-size:12.5px;
+  cursor:pointer; white-space:nowrap; border-radius:22px;
+}
+.caps-start svg{width:24px; height:24px; display:block}
+.caps-start:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.caps-live{display:none; align-items:center; gap:8px; width:100%}
+.fab-dock.rec .caps-start{display:none}
+.fab-dock.rec .caps-live{display:flex}
+.caps-btn{
+  width:32px; height:32px; flex:0 0 auto; padding:0; border-radius:50%; cursor:pointer;
+  display:grid; place-items:center; color:#fff;
+  border:1px solid rgba(255,255,255,.20); background:rgba(255,255,255,.08);
+}
+:root[data-theme="light"] .caps-btn{border-color:rgba(18,32,55,.12); background:rgba(18,32,55,.05)}
+.caps-btn svg{width:15px; height:15px; display:block}
+.caps-btn.cancel{color:#FF8E8E}
+.caps-btn.ok{color:#79E6AC}
+:root[data-theme="light"] .caps-btn.cancel{color:#D9465C}
+:root[data-theme="light"] .caps-btn.ok{color:#1E9E63}
+.caps-btn:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.caps-waves{display:inline-flex; align-items:center; justify-content:center; gap:2px; height:18px; flex:1}
+.caps-waves i{
+  display:block; width:3px; height:6px; border-radius:2px;
+  background:linear-gradient(180deg,var(--mic-1),var(--mic-3));
+  animation:capsWave .9s ease-in-out infinite;
+}
+.caps-waves i:nth-child(2){animation-delay:.1s}
+.caps-waves i:nth-child(3){animation-delay:.2s}
+.caps-waves i:nth-child(4){animation-delay:.3s}
+.caps-waves i:nth-child(5){animation-delay:.4s}
+.caps .caps-time{font-size:11px; color:var(--ink-2); font-variant-numeric:tabular-nums; flex:0 0 auto}
+@keyframes capsWave{0%,100%{height:5px; opacity:.7} 50%{height:17px; opacity:1}}
+
+@media (prefers-reduced-motion: reduce){
+  .fab-dock.rec .fbtn.main::after, .caps-waves i{animation:none !important}
+}
+
+/* ---------- КОНЦЕПТ 1: Avrora / матовое стекло стеклянных карточек ---------- */
+:root[data-concept="aurora"]{--radius:22px}
+:root[data-concept="aurora"] .field{backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); background:var(--card)}
+
+/* ---------- КОНЦЕПТ 2: Lensa — линза с преломлением ---------- */
+:root[data-theme="dark"][data-concept="lensa"] .screen{background:rgba(8,10,15,.30)}
+:root[data-theme="light"][data-concept="lensa"] .screen{background:rgba(255,255,255,.72)}
+:root[data-concept="lensa"] .field{
+  position:relative; border-radius:26px; border:1px solid var(--stroke-2);
+  box-shadow:
+    inset 0 2px 1px rgba(255,255,255,.35),
+    inset 0 -18px 28px rgba(0,0,0,.22),
+    0 20px 44px -24px rgba(0,0,0,.8);
+}
+:root[data-theme="light"][data-concept="lensa"] .field{box-shadow:inset 0 2px 1px #fff, 0 20px 44px -26px rgba(30,45,70,.5)}
+:root[data-concept="lensa"] .field::before{
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+  background:
+    radial-gradient(140% 90% at 12% -10%, rgba(255,255,255,.30), transparent 46%),
+    radial-gradient(90% 70% at 100% 100%, rgba(140,180,255,.22), transparent 55%);
+  mix-blend-mode:screen;
+}
+:root[data-theme="light"][data-concept="lensa"] .field::before{mix-blend-mode:normal; opacity:.85}
+:root[data-concept="lensa"] .record{
+  border-radius:50% 50% 48% 52% / 52% 48% 52% 48%;
+  animation:wobble 9s ease-in-out infinite;
+}
+:root[data-concept="lensa"] .record::after{
+  content:""; position:absolute; inset:-1px; border-radius:inherit; pointer-events:none;
+  background:
+    radial-gradient(60% 55% at 28% 22%, rgba(255,255,255,.85), transparent 46%),
+    radial-gradient(50% 45% at 76% 84%, rgba(255,255,255,.35), transparent 50%);
+  mix-blend-mode:screen; opacity:.9;
+}
+@keyframes wobble{
+  0%,100%{border-radius:50% 50% 48% 52% / 52% 48% 52% 48%}
+  50%{border-radius:48% 52% 52% 48% / 50% 52% 48% 50%}
+}
+:root[data-concept="lensa"] .mini-card{border-radius:18px}
+
+/* ---------- КОНЦЕПТ 3: Zhidkost — текучее стекло, пилюли, капля ---------- */
+:root[data-theme="dark"][data-concept="zhidkost"] .screen{background:rgba(6,8,12,.28)}
+:root[data-theme="light"][data-concept="zhidkost"] .screen{background:rgba(255,255,255,.7)}
+:root[data-concept="zhidkost"] .field{
+  border-radius:34px 26px 34px 26px; border-color:var(--stroke-2);
+  background:linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.03));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.42), 0 24px 50px -30px rgba(0,0,0,.9);
+}
+:root[data-theme="light"][data-concept="zhidkost"] .field{background:linear-gradient(180deg,#fff,rgba(255,255,255,.72))}
+:root[data-concept="zhidkost"] .record{
+  width:104px; height:88px; border-radius:46% 54% 52% 48% / 54% 46% 54% 46%;
+  animation:blob 12s ease-in-out infinite;
+}
+:root[data-concept="zhidkost"] .record::after{
+  content:""; position:absolute; inset:-3px; border-radius:inherit; pointer-events:none; z-index:-1;
+  background:conic-gradient(from 0deg, #7dd3fc, #a78bfa, #f0abfc, #7dd3fc);
+  filter:blur(14px); opacity:.75;
+}
+@keyframes blob{
+  0%,100%{border-radius:46% 54% 52% 48% / 54% 46% 54% 46%}
+  33%{border-radius:54% 46% 46% 54% / 46% 54% 46% 54%}
+  66%{border-radius:50% 50% 56% 44% / 48% 56% 44% 52%}
+}
+:root[data-concept="zhidkost"] .key{border-radius:999px; padding:8px 14px}
+:root[data-concept="zhidkost"] .mini-card{border-radius:999px; padding:10px 16px}
+:root[data-concept="zhidkost"] .apps{display:grid; grid-template-columns:repeat(4,1fr); gap:8px}
+:root[data-concept="zhidkost"] .app{
+  aspect-ratio:1; border-radius:26px; display:grid; place-items:center; font-size:9.5px; color:var(--ink-3);
+  background:var(--glass); border:1px solid var(--stroke); text-align:center; padding:4px;
+}
+
+/* скрытие лишних блоков по концепту */
+[data-only]{display:none}
+:root[data-concept="zhidkost"] [data-only="zhidkost"]{display:flex; gap:6px; overflow:hidden; padding:0 1px}
+:root[data-concept="zhidkost"] .apps{display:flex; gap:6px; flex-wrap:nowrap}
+:root[data-concept="zhidkost"] .app{flex:1 1 0; min-width:0; height:38px; border-radius:19px; font-size:9px}
+
+@media (max-width: 980px){
+  .stage{grid-template-columns:1fr}
+  .side{order:-1}
+  .phones{justify-content:center}
+}
+@media (max-width: 700px){
+  .wrap{padding:22px 14px 50px}
+  .phone{width:min(100%,320px); height:600px}
+  .controls{width:100%}
+  .pill button{padding:8px 11px; font-size:12.5px}
+}
+@media (prefers-reduced-motion: reduce){
+  .blob,.record,.pulse,.blob-anim{animation:none !important}
+}
+</style>
+</head>
+<body>
+<div class="blobs" aria-hidden="true"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <p class="kicker">Голосовой ввод · дизайн-концепты</p>
+      <h1>Три варианта «жидкого стекла» <span>— тёмная и светлая темы</span></h1>
+    </div>
+    <div class="controls">
+      <div class="pill" role="group" aria-label="Вариант дизайна">
+        <button type="button" data-set-concept="aurora" aria-pressed="true">1 · Аврора</button>
+        <button type="button" data-set-concept="lensa" aria-pressed="false">2 · Линза</button>
+        <button type="button" data-set-concept="zhidkost" aria-pressed="false">3 · Жидкость</button>
+      </div>
+      <div class="pill" role="group" aria-label="Визуализатор громкости">
+        <button type="button" data-set-viz="waves" aria-pressed="true">Волны</button>
+        <button type="button" data-set-viz="bars" aria-pressed="false">Полосы</button>
+        <button type="button" data-set-viz="aura" aria-pressed="false">Ореол</button>
+        <button type="button" data-set-viz="tape" aria-pressed="false">Лента</button>
+      </div>
+      <div class="pill" role="group" aria-label="Кнопка записи">
+        <button type="button" data-set-rec="fab" aria-pressed="true">Круг</button>
+        <button type="button" data-set-rec="caps" aria-pressed="false">Капсула</button>
+        <button type="button" data-set-rec="inline" aria-pressed="false">В строке</button>
+      </div>
+      <div class="pill" role="group" aria-label="Тема">
+        <button type="button" data-set-theme="dark" aria-pressed="true">Тёмная</button>
+        <button type="button" data-set-theme="light" aria-pressed="false">Светлая</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="stage">
+    <div class="phones">
+      <!-- ГЛАВНЫЙ ЭКРАН -->
+      <div class="phone" role="img" aria-label="Макет главного экрана приложения с кнопкой записи">
+        <div class="notch" aria-hidden="true"></div>
+        <div class="screen" data-rec="fab">
+          <div class="appbar">
+            <div class="appbar-row">
+              <h2>Голосовой ввод</h2>
+              <div class="appbar-actions">
+                <button class="icon-btn" type="button" aria-label="Инструкция" data-help-open>?</button>
+                <button class="icon-btn" type="button" aria-label="Настройки">⚙</button>
+              </div>
+            </div>
+            <div class="appbar-row">
+              <div class="badge" data-model-badge>GigaAM v4 · офлайн</div>
+              <button class="key key-sm" type="button" data-copy aria-label="Скопировать распознанный текст">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 3h-6A3.5 3.5 0 0 0 3 6.5v6A2.5 2.5 0 0 0 5.5 15"/></svg>
+                <span data-copy-label>Скопировать</span>
+              </button>
+            </div>
+          </div>
+          <div class="tabs" role="group" aria-label="Разделы">
+            <button type="button" aria-pressed="true">Диктовка</button>
+            <button type="button" aria-pressed="false">История</button>
+          </div>
+
+          <div class="body">
+            <div data-only="zhidkost" aria-hidden="true">
+              <div class="app">Telegram</div><div class="app">WhatsApp</div><div class="app">Заметки</div><div class="app">Почта</div>
+            </div>
+
+            <div class="field">
+              <span class="stamp">РАСПОЗНАНО · 0,8 С · можно править</span>
+              <div class="field-text" contenteditable="true" spellcheck="false" data-copy-text>
+                <p>Привет! Скинь, пожалуйста, финальный макет до обеда — хочу успеть вычитать перед встречей.</p>
+                <p style="color:var(--ink-3)">Docker-образ соберём после созвона.</p>
+              </div>
+            </div>
+
+            <div class="viz" data-viz-panel data-viz="waves" aria-label="Визуализация громкости">
+              <svg viewBox="0 0 240 38" preserveAspectRatio="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="gradWave" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0" stop-color="#6fc7ff"/><stop offset=".5" stop-color="#8b7bff"/><stop offset="1" stop-color="#d174ff"/>
+                  </linearGradient>
+                  <linearGradient id="gradWave2" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0" stop-color="#6fc7ff"/><stop offset="1" stop-color="#d174ff"/>
+                  </linearGradient>
+                </defs>
+                <path class="wave-ghost" data-wave="2" d="M0 19 L240 19"/>
+                <path class="wave-line" data-wave="1" d="M0 19 L240 19"/>
+                <path class="wave-line" data-wave="3" d="M0 19 L240 19"/>
+              </svg>
+              <div class="bars" data-bars></div>
+              <div class="tape" data-tape></div>
+              <span class="cap" data-cap>тихо</span>
+            </div>
+
+            <div class="record-wrap">
+              <div class="rec-row">
+                <div class="aura" aria-hidden="true"><span data-aura="1"></span><span data-aura="2"></span></div>
+                <div class="pulse" aria-hidden="true"></div>
+                <button class="rec-fab" type="button" aria-label="Начать запись" data-record data-variant="fab">
+                  <span class="rec-face"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3Z"/><path d="M6 11a6 6 0 0 0 12 0M12 17v3"/></svg></span>
+                </button>
+                <button class="rec-caps" type="button" aria-label="Начать запись" data-record data-variant="caps">
+                  <span class="caps-dot" aria-hidden="true"></span>
+                  <span class="caps-label" data-caps-label>Начать запись</span>
+                  <span class="caps-inline" data-caps-inline aria-hidden="true"></span>
+                  <span class="caps-time" data-caps-time hidden>0:00</span>
+                </button>
+                <button class="rec-inline" type="button" aria-label="Начать запись" data-record data-variant="inline">
+                  <span class="in-pill">
+                    <span class="in-dot" aria-hidden="true"></span>
+                    <span class="in-text" data-in-text>Говорите — текст появится здесь</span>
+                    <span class="in-bar" data-in-bar aria-hidden="true"></span>
+                  </span>
+                </button>
+              </div>
+              <div class="status" data-state="listening"><span class="rec-dot" aria-hidden="true"></span><span data-status-text>Слушаю…</span></div>
+            </div>
+
+            <div class="row">
+              <button class="key" type="button">Очистить</button>
+              <button class="key" type="button">Править</button>
+              <button class="key" type="button" data-copy aria-label="Скопировать распознанный текст">
+                <span data-copy-label>Скопировать</span>
+              </button>
+            </div>
+          </div>
+          <div class="screen-foot">
+            <span>Англ. названия <b>вкл.</b></span><span class="dot">·</span>
+            <span>GigaAM v4 · <b>рус/англ</b></span>
+          </div>
+          <div class="toast" data-toast role="status" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <!-- НАСТРОЙКИ -->
+      <div class="phone" role="img" aria-label="Макет экрана настроек">
+        <div class="notch" aria-hidden="true"></div>
+        <div class="screen">
+          <div class="appbar">
+            <div class="appbar-row">
+              <h2>Настройки</h2>
+              <div class="appbar-actions">
+                <button class="icon-btn" type="button" aria-label="Инструкция" data-help-open>?</button>
+                <button class="icon-btn" type="button" aria-label="Назад">‹</button>
+              </div>
+            </div>
+          </div>
+          <div class="body">
+            <p class="section-label">Оформление</p>
+            <div class="mini-card">
+              <div class="mini-row">
+                <div><b>Тема</b><small>Тёмная или полностью белая</small></div>
+                <div class="seg" role="group" aria-label="Тема в настройках">
+                  <button type="button" data-set-theme="dark" aria-pressed="true">Тём.</button>
+                  <button type="button" data-set-theme="light" aria-pressed="false">Свет.</button>
+                </div>
+              </div>
+            </div>
+
+            <p class="section-label">Клавиатура</p>
+            <div class="mini-card">
+              <div class="mini-row">
+                <div><b>Голосовая клавиатура</b><small>в системе пока не включена</small></div>
+                <span class="badge">выкл</span>
+              </div>
+            </div>
+            <div class="row" style="gap:6px">
+              <button class="key" type="button">Открыть настройки клавиатур</button>
+              <button class="key" type="button">Выбрать сейчас</button>
+            </div>
+            <p class="kb-note" style="text-align:left; margin:2px 2px 0">
+              Путь: Настройки → Система → Языки и ввод → Экранная клавиатура → «Голосовой ввод (GigaAM)»
+            </p>
+            <div class="mini-card">
+              <div class="mini-row">
+                <div><b>Последняя вставка</b><small>показывать под волнами, чтобы можно было скопировать</small></div>
+                <button class="sw" role="switch" aria-checked="false" aria-label="Показывать последнюю вставку" data-toggle-last></button>
+              </div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-row">
+                <div><b>Кнопка поверх окон</b><small>микрофон поверх других приложений</small></div>
+                <button class="sw" role="switch" aria-checked="false" aria-label="Кнопка поверх окон"></button>
+              </div>
+            </div>
+
+            <p class="section-label">Распознавание</p>
+            <div class="mini-card">
+              <div class="mini-row">
+                <div><b>Английские названия</b><small>Docker, GitHub, Telegram — пишутся правильно сами</small></div>
+                <button class="sw" role="switch" aria-checked="true" aria-label="Английские названия"></button>
+              </div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-row">
+                <div><b>Оформление</b><small>заглавные, пробелы, точка в конце</small></div>
+                <button class="sw" role="switch" aria-checked="true" aria-label="Оформление и пунктуация"></button>
+              </div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-row">
+                <div><b>Сохранять историю</b><small>последние 30 расшифровок</small></div>
+                <button class="sw" role="switch" aria-checked="false" aria-label="Сохранять историю"></button>
+              </div>
+            </div>
+
+            <div class="mini-card">
+              <div class="mini-row">
+                <div><b>Потоки CPU</b><small>8 ядер · вся мощность, только во время распознавания</small></div>
+                <span class="badge">8</span>
+              </div>
+            </div>
+
+            <p class="section-label">Модели</p>
+            <div class="mini-card">
+              <div class="mini-row">
+                <div><b>Встроенная · 240 МБ</b><small>русский + английские термины</small></div>
+                <span class="badge">выбрана</span>
+              </div>
+            </div>
+            <div class="mini-card">
+              <div class="mini-row">
+                <div><b>Мультиязычная · 756 МБ</b><small>21 язык · скачать</small></div>
+                <span class="badge">↓</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ОПИСАНИЕ -->
+    <aside class="side">
+      <div class="card" data-desc="aurora">
+        <p class="tag">Вариант 1</p>
+        <h3>Аврора — матовое стекло</h3>
+        <p>Спокойный glassmorphism: полупрозрачные панели с блюром и светлой кромкой поверх медленно плавающего цветного фона. Акцент — тонкая внутренняя подсветка, как у настоящего толстого стекла.</p>
+        <ul>
+          <li>Самый безопасный для читаемости</li>
+          <li>Дёшево по GPU, плавно на средних телефонах</li>
+          <li>Подходит как «база» для клавиатуры позже</li>
+        </ul>
+        <p class="note">Главная кнопка — самая «стеклянная»: преломление и блики только на ней.</p>
+      </div>
+      <div class="card" data-desc="lensa">
+        <p class="tag">Вариант 2</p>
+        <h3>Линза — преломление</h3>
+        <p>Упор на оптику: большие скруглённые поверхности с утолщением по краю, ярким бликом сверху и смещением цвета к низу — эффект толстой линзы. Кнопка записи — живая капля, которая мягко дышит.</p>
+        <ul>
+          <li>Самый «вау»-эффект в статике</li>
+          <li>Хорошо смотрится на светлой теме</li>
+          <li>Тяжелее для слабых устройств</li>
+        </ul>
+        <p class="note">Блюр сильнее, поэтому текст держим на плотной подложке — иначе «мылит».</p>
+      </div>
+      <div class="card" data-desc="zhidkost">
+        <p class="tag">Вариант 3</p>
+        <h3>Жидкость — текучее стекло</h3>
+        <p>Максимально органичная форма: пилюли вместо кнопок, карточки-капли, поле с «наплывающими» углами и кнопка-капля с цветным ореолом. Фон становится настроением приложения.</p>
+        <ul>
+          <li>Самый выразительный и узнаваемый</li>
+          <li>Отлично для быстрых действий вслепую</li>
+          <li>Больше анимации — нужен режим «меньше движения»</li>
+        </ul>
+        <p class="note">Можно оставить как «премиальный» режим оформления в настройках.</p>
+      </div>
+      <div class="card">
+        <p class="tag">Совет</p>
+        <p>Контент во всех трёх вариантах одинаковый — меняется только материал. Так проще понять, что нравится именно в стекле, а не в раскладке.</p>
+        <p class="note">Клавиатура — ниже, в том же стиле.</p>
+      </div>
+    </aside>
+  </div>
+
+  <section class="kb-block" aria-labelledby="kb-title">
+    <div class="kb-head">
+      <div>
+        <p class="kicker">Клавиатура · тот же стеклянный язык</p>
+        <h2 id="kb-title">Экран клавиатуры</h2>
+      </div>
+      <p>Управление сверху: вернуться к обычной клавиатуре, запись капсулой, удалить слово. Нижний ряд не занимаем — там системные кнопки Android.</p>
+    </div>
+    <div class="kb-grid">
+      <div class="phones">
+        <div class="phone" role="img" aria-label="Макет клавиатуры приложения в чате">
+          <div class="notch" aria-hidden="true"></div>
+          <div class="screen kb-screen">
+            <div class="chat">
+              <div class="chat-head"><span class="av"></span>Telegram · чат</div>
+              <div class="bubble in">Скинешь финальный макет?</div>
+              <div class="bubble out">Сейчас надиктую…</div>
+              <div class="bubble ghost">текст из клавиатуры появится здесь</div>
+            </div>
+            <div class="kb">
+              <div class="kb-top">
+                <button class="kb-btn" type="button" aria-label="Вернуться к обычной клавиатуре">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></svg>
+                </button>
+                <div class="rec-row">
+                  <div class="aura" aria-hidden="true"><span data-aura="1"></span><span data-aura="2"></span></div>
+                  <button class="rec-caps" type="button" aria-label="Начать запись" data-record>
+                    <span class="caps-dot" aria-hidden="true"></span>
+                    <span class="caps-label" data-caps-label>Начать запись</span>
+                    <span class="caps-inline" aria-hidden="true"></span>
+                    <span class="caps-time" data-caps-time hidden>0:00</span>
+                  </button>
+                </div>
+                <button class="kb-btn" type="button" aria-label="Удалить слово">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6H9l-6 6 6 6h11z"/><path d="M13 10l4 4M17 10l-4 4"/></svg>
+                </button>
+              </div>
+              <div class="viz" data-viz-panel data-viz="waves" aria-label="Визуализация громкости">
+                <svg viewBox="0 0 240 38" preserveAspectRatio="none" aria-hidden="true">
+                  <path class="wave-ghost" data-wave="2" d="M0 19 L240 19"/>
+                  <path class="wave-line" data-wave="1" d="M0 19 L240 19"/>
+                  <path class="wave-line" data-wave="3" d="M0 19 L240 19"/>
+                </svg>
+                <div class="bars" data-bars></div>
+                <div class="tape" data-tape></div>
+                <span class="cap" data-cap>тихо</span>
+              </div>
+              <div class="kb-last" data-kb-last>
+                <div class="kb-last-head">
+                  <span>Последняя вставка</span>
+                  <button class="key key-xs" type="button" data-kb-copy>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 3h-6A3.5 3.5 0 0 0 3 6.5v6A2.5 2.5 0 0 0 5.5 15"/></svg>
+                    <span data-kb-copy-label>Скопировать</span>
+                  </button>
+                </div>
+                <div class="kb-last-text" data-kb-last-text>Привет! Скинь, пожалуйста, финальный макет до обеда.</div>
+              </div>
+              <div class="kb-foot">Английские названия вкл. · GigaAM v4 · рус/англ</div>
+              <div class="kb-sys" aria-hidden="true"><span>◁</span><span>○</span><span>▢</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <aside class="side">
+        <div class="card">
+          <p class="tag">Клавиатура</p>
+          <h3>Тот же стиль, что в приложении</h3>
+          <p>Стекло, тема и визуализатор берутся из общего переключателя: выберите «Линзу» или тёмную тему — клавиатура изменится вместе с приложением.</p>
+          <p class="note">Капсула на клавиатуре всегда одна и та же: так проще попасть пальцем.</p>
+        </div>
+        <div class="card">
+          <p class="tag">Раскладка</p>
+          <ul>
+            <li>Слева — вернуться к обычной клавиатуре</li>
+            <li>В центре — капсула записи</li>
+            <li>Справа — удалить слово</li>
+          </ul>
+          <p class="note">Нижний ряд оставлен системным кнопкам Android: они и так перекрывают низ.</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="kb-block fab-block" aria-labelledby="fab-title">
+    <div class="kb-head">
+      <div>
+        <p class="kicker">Поверх любого приложения</p>
+        <h2 id="fab-title">Кнопка над полем ввода</h2>
+      </div>
+      <p>Одна кнопка появляется, когда в поле есть фокус. Нажмите на неё — начнётся запись, а рядом появятся «отменить» и «готово». Ниже три способа это устроить: отличаются расстановкой кнопок и материалом.</p>
+    </div>
+
+    <svg class="fab-defs" width="0" height="0" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="fabMicGrad" x1="0" y1="0" x2="0" y2="24" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stop-color="#8DE2FF"/>
+          <stop offset=".5" stop-color="#A98CFF"/>
+          <stop offset="1" stop-color="#F08BFF"/>
+        </linearGradient>
+        <symbol id="fabMic" viewBox="0 0 24 24">
+          <rect x="8.1" y="2.4" width="7.8" height="12" rx="3.9" fill="url(#fabMicGrad)"/>
+          <path d="M5.6 11.4a6.4 6.4 0 0 0 12.8 0" fill="none" stroke="url(#fabMicGrad)" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M12 17.8v3.4" fill="none" stroke="url(#fabMicGrad)" stroke-width="2.2" stroke-linecap="round"/>
+        </symbol>
+        <symbol id="fabMicWhite" viewBox="0 0 24 24">
+          <rect x="8.1" y="2.4" width="7.8" height="12" rx="3.9" fill="#fff"/>
+          <path d="M5.6 11.4a6.4 6.4 0 0 0 12.8 0" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M12 17.8v3.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+        </symbol>
+        <symbol id="fabCross" viewBox="0 0 24 24">
+          <path d="M7.2 7.2 16.8 16.8M16.8 7.2 7.2 16.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+        </symbol>
+        <symbol id="fabCheck" viewBox="0 0 24 24">
+          <path d="M5.4 12.4l4.4 4.4L18.6 7.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </symbol>
+      </defs>
+    </svg>
+
+    <div class="fab-grid">
+
+      <article class="fab-demo">
+        <div class="phone" role="img" aria-label="Вариант «Триада»: в покое одна кнопка, при записи три кнопки в ряд">
+          <div class="notch" aria-hidden="true"></div>
+          <div class="screen fab-screen">
+            <div class="appbar">
+              <div class="appbar-row"><h2>Telegram</h2><span class="badge">чат</span></div>
+            </div>
+            <div class="chat">
+              <div class="bubble in">Скинешь финальный макет?</div>
+              <div class="bubble out">Сейчас надиктую…</div>
+            </div>
+            <div class="compose"><span>Сообщение…</span><span class="send">↑</span></div>
+            <div class="fab-dock triad" data-fab-demo="triad">
+              <button class="fbtn side cancel" type="button" aria-label="Отменить запись">
+                <svg aria-hidden="true"><use href="#fabCross"/></svg>
+              </button>
+              <button class="fbtn main" type="button" aria-pressed="false" aria-label="Начать запись">
+                <svg class="i-mic" aria-hidden="true"><use href="#fabMic"/></svg>
+                <span class="i-stop" aria-hidden="true"><i class="stop-sq"></i></span>
+              </button>
+              <button class="fbtn side ok" type="button" aria-label="Готово, обработать">
+                <svg aria-hidden="true"><use href="#fabCheck"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="card fab-cap">
+          <p class="tag">Вариант 1 · ряд</p>
+          <h3>Триада</h3>
+          <p>Кнопка расходится в линию: отмена слева, стоп в центре, галочка справа. Крупные зоны, привычная логика — окно растёт влево на две кнопки.</p>
+          <p class="note">Так сделано сейчас в приложении: самый предсказуемый вариант.</p>
+        </div>
+      </article>
+
+      <article class="fab-demo">
+        <div class="phone" role="img" aria-label="Вариант «Веер»: две кнопки вылетают по дуге вокруг основной">
+          <div class="notch" aria-hidden="true"></div>
+          <div class="screen fab-screen">
+            <div class="appbar">
+              <div class="appbar-row"><h2>WhatsApp</h2><span class="badge">чат</span></div>
+            </div>
+            <div class="chat">
+              <div class="bubble in">Голосом удобнее, попробуй</div>
+              <div class="bubble in">Уже пробую</div>
+            </div>
+            <div class="compose"><span>Сообщение…</span><span class="send">↑</span></div>
+            <div class="fab-dock fan" data-fab-demo="fan">
+              <button class="fbtn side cancel" type="button" aria-label="Отменить запись">
+                <svg aria-hidden="true"><use href="#fabCross"/></svg>
+              </button>
+              <button class="fbtn side ok" type="button" aria-label="Готово, обработать">
+                <svg aria-hidden="true"><use href="#fabCheck"/></svg>
+              </button>
+              <button class="fbtn main" type="button" aria-pressed="false" aria-label="Начать запись">
+                <svg class="i-mic" aria-hidden="true"><use href="#fabMicWhite"/></svg>
+                <span class="i-stop" aria-hidden="true"><i class="stop-sq"></i></span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="card fab-cap">
+          <p class="tag">Вариант 2 · веер</p>
+          <h3>Веер</h3>
+          <p>Кнопки вылетают по дуге — влево-вниз «отменить» и влево-вверх «готово». Окно не растёт в ширину, основная кнопка остаётся под пальцем.</p>
+          <p class="note">Компактнее на узких экранах; в движении попадать сложнее.</p>
+        </div>
+      </article>
+
+      <article class="fab-demo">
+        <div class="phone" role="img" aria-label="Вариант «Капсула»: пилюля с таймером, волнами и кнопками по краям">
+          <div class="notch" aria-hidden="true"></div>
+          <div class="screen fab-screen">
+            <div class="appbar">
+              <div class="appbar-row"><h2>Заметки</h2><span class="badge">черновик</span></div>
+            </div>
+            <div class="chat">
+              <div class="bubble in">Список на завтра</div>
+              <div class="bubble ghost">пункт появится после записи</div>
+            </div>
+            <div class="compose"><span>Новая заметка…</span><span class="send">↑</span></div>
+            <div class="fab-dock capsule" data-fab-demo="capsule">
+              <div class="caps">
+                <button class="caps-start" type="button" aria-pressed="false" aria-label="Начать запись">
+                  <svg aria-hidden="true"><use href="#fabMic"/></svg>
+                  <span>Сказать</span>
+                </button>
+                <div class="caps-live">
+                  <button class="caps-btn cancel" type="button" aria-label="Отменить запись">
+                    <svg aria-hidden="true"><use href="#fabCross"/></svg>
+                  </button>
+                  <span class="caps-waves" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                  <span class="caps-time">0:04</span>
+                  <button class="caps-btn ok" type="button" aria-label="Готово, обработать">
+                    <svg aria-hidden="true"><use href="#fabCheck"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card fab-cap">
+          <p class="tag">Вариант 3 · капсула</p>
+          <h3>Капсула</h3>
+          <p>Пилюля с подписью «Сказать»; при записи превращается в мини-панель: таймер, волны и две кнопки по краям. Видно, что идёт запись.</p>
+          <p class="note">Больше информации, но шире и заметнее перекрывает чат.</p>
+        </div>
+      </article>
+
+    </div>
+  </section>
+
+  <div class="help-backdrop" data-help-modal hidden>
+    <div class="help-card" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="help-head">
+        <div>
+          <p class="kicker">Инструкция</p>
+          <h3 id="help-title">Как пользоваться</h3>
+        </div>
+        <button class="icon-btn" type="button" data-help-close aria-label="Закрыть">✕</button>
+      </div>
+      <div class="help-body">
+        <ol class="steps">
+          <li>
+            <b>Разрешите микрофон.</b> Нажмите «Начать запись» и разрешите доступ — это нужно один раз.
+          </li>
+          <li>
+            <b>Проверьте на себе.</b> Скажите: «Привет, это тест голосового ввода». Текст появится в поле, его можно править пальцем.
+          </li>
+          <li>
+            <b>Включите клавиатуру.</b> Откройте настройки телефона:
+            <span class="help-path">Настройки → Система → Языки и ввод → Экранная клавиатура → «Голосовой ввод (GigaAM)»</span>
+            Названия пунктов немного отличаются на Samsung, Xiaomi и других телефонах.
+          </li>
+          <li>
+            <b>Выберите её.</b> Откройте Telegram, WhatsApp или Заметки и нажмите на поле сообщения. Если клавиатура не сменилась, нажмите значок <b>🌐</b> на нижней панели.
+          </li>
+          <li>
+            <b>Говорите в любом чате.</b> Нажмите капсулу «Начать запись», скажите фразу и нажмите «Остановить» — текст вставится в поле сам.
+          </li>
+        </ol>
+        <p class="help-tip">
+          <b>Если текст не вставился</b> — нажмите «Скопировать» вверху и вставьте вручную. Хотите так же на клавиатуре? Включите «Последняя вставка» в настройках: под волнами появится последний текст с кнопкой «Скопировать».
+        </p>
+        <p class="help-tip">
+          <b>Проверить «Скопировать»:</b> измените текст в поле на главном экране, нажмите «Скопировать», дождитесь подтверждения и вставьте в любое поле.
+        </p>
+        <div class="help-actions">
+          <button class="key" type="button" data-help-close>Понятно</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="footer">Это интерактивный макет: переключите вариант и тему сверху — или прямо в экране настроек. Выбор запоминается в браузере. Макет статичен, реальная запись и распознавание не запускаются. При системной настройке «уменьшить движение» анимации отключаются.</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var root = document.documentElement;
+  var store = (function(){
+    try {
+      var k = "__ls_probe__";
+      window.localStorage.setItem(k, "1");
+      window.localStorage.removeItem(k);
+      return window.localStorage;
+    } catch (e) {
+      var mem = {};
+      return {
+        getItem: function(k){ return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+        setItem: function(k, v){ mem[k] = String(v); }
+      };
+    }
+  })();
+
+  var saved = { concept: store.getItem("vd.concept"), theme: store.getItem("vd.theme") };
+  var concepts = ["aurora", "lensa", "zhidkost"];
+  var themes = ["dark", "light"];
+
+  function apply(concept, theme){
+    if (concepts.indexOf(concept) !== -1) root.setAttribute("data-concept", concept);
+    if (themes.indexOf(theme) !== -1) root.setAttribute("data-theme", theme);
+    syncButtons();
+  }
+
+  function syncButtons(){
+    var c = root.getAttribute("data-concept");
+    var t = root.getAttribute("data-theme");
+    document.querySelectorAll("[data-set-concept]").forEach(function(b){
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-set-concept") === c));
+    });
+    document.querySelectorAll("[data-set-theme]").forEach(function(b){
+      b.setAttribute("aria-pressed", String(b.getAttribute("data-set-theme") === t));
+    });
+    document.querySelectorAll("[data-desc]").forEach(function(d){
+      d.style.display = d.getAttribute("data-desc") === c ? "" : "none";
+    });
+  }
+
+  document.addEventListener("click", function(ev){
+    var cBtn = ev.target.closest("[data-set-concept]");
+    if (cBtn){
+      var c = cBtn.getAttribute("data-set-concept");
+      root.setAttribute("data-concept", c);
+      try { store.setItem("vd.concept", c); } catch (e) {}
+      syncButtons();
+      return;
+    }
+    var tBtn = ev.target.closest("[data-set-theme]");
+    if (tBtn){
+      var t = tBtn.getAttribute("data-set-theme");
+      root.setAttribute("data-theme", t);
+      try { store.setItem("vd.theme", t); } catch (e) {}
+      syncButtons();
+    }
+  });
+
+  document.querySelectorAll(".sw").forEach(function(sw){
+    sw.addEventListener("click", function(){
+      var next = sw.getAttribute("aria-checked") === "true" ? "false" : "true";
+      sw.setAttribute("aria-checked", next);
+      if (sw.hasAttribute("data-toggle-last")){
+        document.body.classList.toggle("show-last", next === "true");
+      }
+    });
+  });
+
+  /* ================= визуализатор громкости ================= */
+  var vizButtons = document.querySelectorAll("[data-set-viz]");
+  var panels = Array.prototype.map.call(document.querySelectorAll("[data-viz-panel]"), function(p){
+    var barsBox = p.querySelector("[data-bars]");
+    var tapeBox = p.querySelector("[data-tape]");
+    var bars = [], tape = [];
+    for (var i = 0; i < 22; i++){
+      var b = document.createElement("i");
+      b.className = "bar"; barsBox.appendChild(b); bars.push(b);
+    }
+    for (var j = 0; j < 46; j++){
+      var t = document.createElement("i");
+      t.className = "t"; tapeBox.appendChild(t); tape.push(t);
+    }
+    return {
+      el: p, waves: p.querySelectorAll("[data-wave]"),
+      cap: p.querySelector("[data-cap]"),
+      bars: bars, tape: tape, hist: new Array(46).fill(0.08)
+    };
+  });
+  var statusEls = document.querySelectorAll(".status");
+  var statusTexts = document.querySelectorAll("[data-status-text]");
+  var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* ---- варианты кнопки записи: круг / капсула / в строке ---- */
+  var REC = ["fab", "caps", "inline"];
+  var recNames = { fab: "Круг", caps: "Капсула", inline: "В строке" };
+  var currentRec = store.getItem("vd.rec") || "caps";
+  if (REC.indexOf(currentRec) === -1) currentRec = "caps";
+  var recBtns = document.querySelectorAll("[data-set-rec]");
+  var recScreens = document.querySelectorAll(".screen[data-rec]");
+  var recRows = document.querySelectorAll(".rec-row");
+  var capsLabels = document.querySelectorAll("[data-caps-label]");
+  var capsTimes = document.querySelectorAll("[data-caps-time]");
+  var inTexts = document.querySelectorAll("[data-in-text]");
+  var inBars = document.querySelectorAll("[data-in-bar]");
+  var capsTimeText = document.querySelector(".rec-caps .caps-time");
+  var CAPS_REC = "Остановить";
+  var CAPS_IDLE = "Начать запись";
+  var IN_REC = "Слушаю — говорю";
+  var IN_IDLE = "Говорите — текст появится здесь";
+
+  function setRec(v){
+    if (REC.indexOf(v) === -1) v = "caps";
+    currentRec = v;
+    recScreens.forEach(function(s){ s.setAttribute("data-rec", v); });
+    recBtns.forEach(function(btn){
+      btn.setAttribute("aria-pressed", String(btn.getAttribute("data-set-rec") === v));
+    });
+    try { store.setItem("vd.rec", v); } catch (e) {}
+  }
+
+  function refreshRecLabel(){
+    var rec = document.body.classList.contains("is-recording");
+    capsLabels.forEach(function(el){ el.textContent = rec ? CAPS_REC : CAPS_IDLE; });
+    inTexts.forEach(function(el){ el.textContent = rec ? IN_REC : IN_IDLE; });
+    capsTimes.forEach(function(el){ el.hidden = !rec; });
+    inBars.forEach(function(el){ el.style.width = rec ? "38%" : "0%"; });
+  }
+
+  document.addEventListener("click", function(ev){
+    var rBtn = ev.target.closest("[data-set-rec]");
+    if (rBtn){ setRec(rBtn.getAttribute("data-set-rec")); }
+  });
+
+  /* ---- варианты визуализатора ---- */
+  var VIZ = ["waves", "bars", "aura", "tape"];
+  var currentViz = store.getItem("vd.viz") || "waves";
+  if (VIZ.indexOf(currentViz) === -1) currentViz = "waves";
+
+  function setViz(v){
+    if (VIZ.indexOf(v) === -1) v = "waves";
+    currentViz = v;
+    document.body.classList.toggle("viz-aura", v === "aura");
+    panels.forEach(function(p){ p.el.setAttribute("data-viz", v); });
+    vizButtons.forEach(function(btn){
+      btn.setAttribute("aria-pressed", String(btn.getAttribute("data-set-viz") === v));
+    });
+    try { store.setItem("vd.viz", v); } catch (e) {}
+  }
+
+  document.addEventListener("click", function(ev){
+    var vBtn = ev.target.closest("[data-set-viz]");
+    if (vBtn){ setViz(vBtn.getAttribute("data-set-viz")); }
+  });
+
+  /* уровень: псевдо-речь либо реальный микрофон */
+  var level = 0, targetLevel = 0, micStream = null, micAnalyser = null, micData = null;
+  var micState = "idle"; /* idle | asking | on */
+  var simPhase = 0;
+
+  function nextSim(t){
+    /* похоже на речь: медленные «слоги» с паузами */
+    simPhase += 0.045;
+    var phrase = Math.sin(simPhase * 0.9);
+    var gate = phrase > -0.15 ? 1 : 0.12;
+    var syllable = 0.55 + 0.45 * Math.sin(simPhase * 5.1 + Math.sin(simPhase * 1.7) * 2);
+    var jitter = 0.85 + Math.random() * 0.3;
+    return Math.max(0.04, Math.min(1, gate * syllable * jitter));
+  }
+
+  function readMic(){
+    if (!micAnalyser) return -1;
+    micAnalyser.getFloatTimeDomainData(micData);
+    var sum = 0;
+    for (var i = 0; i < micData.length; i++) sum += micData[i] * micData[i];
+    var rms = Math.sqrt(sum / micData.length);
+    if (!rms) return 0;
+    var db = 20 * Math.log10(rms);              /* обычно −60…0 */
+    var v = (db + 55) / 45;                     /* −55 dB → 0, −10 dB → 1 */
+    return Math.max(0, Math.min(1, v));
+  }
+
+  function setState(st){
+    statusEls.forEach(function(el){
+      el.setAttribute("data-state", st);
+      var txt = el.querySelector("[data-status-text]");
+      if (!txt) return;
+      if (st === "thinking") txt.textContent = "Распознаю на телефоне…";
+      else if (st === "idle") txt.textContent = "Готово — текст вставлен";
+      else txt.textContent = "Слушаю…";
+    });
+  }
+
+  function setRecording(on){
+    document.body.classList.toggle("is-recording", on);
+    recRows.forEach(function(r){ r.classList.toggle("is-rec", on); });
+    refreshRecLabel();
+    if (on){ recStart = Date.now(); }
+  }
+
+  async function startMic(){
+    if (micState !== "idle") return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      setRecording(true);
+      return;
+    }
+    micState = "asking";
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      var ctx = new Ctx();
+      var src = ctx.createMediaStreamSource(micStream);
+      micAnalyser = ctx.createAnalyser();
+      micAnalyser.fftSize = 1024;
+      src.connect(micAnalyser);
+      micData = new Float32Array(micAnalyser.fftSize);
+      micState = "on";
+    } catch (e) {
+      micState = "idle";
+    }
+  }
+
+  function stopMic(){
+    if (micStream){ micStream.getTracks().forEach(function(tr){ tr.stop(); }); micStream = null; }
+    micAnalyser = null; micState = "idle";
+  }
+
+  recRows.forEach(function(row){
+    row.addEventListener("click", function(ev){
+      var btn = ev.target.closest("[data-record]");
+      if (!btn) return;
+      var on = document.body.classList.contains("is-recording");
+      if (on){ setRecording(false); stopMic(); }
+      else { setRecording(true); startMic(); }
+    });
+  });
+  /* отрисовка волн */
+  function drawWaves(panel, shape, t){
+    panel.waves.forEach(function(p){
+      var layer = +p.getAttribute("data-wave"); /* 1, 2, 3 */
+      var amp = (layer === 2 ? 5 : layer === 1 ? 13 : 9) * (0.25 + shape);
+      var speed = layer === 1 ? 1 : layer === 2 ? 0.55 : 1.4;
+      var phase = layer * 1.7 + shape * 0.6;
+      var segs = 48, d = "M0 19";
+      for (var i = 1; i <= segs; i++){
+        var x = 240 * i / segs;
+        var y = 19
+          + Math.sin(i / segs * Math.PI * 4 + t * speed + phase) * amp
+          + Math.sin(i / segs * Math.PI * 9 - t * speed * 1.3) * amp * 0.28;
+        d += " L" + x.toFixed(1) + " " + y.toFixed(1);
+      }
+      p.setAttribute("d", d);
+    });
+  }
+
+  function drawAll(shape, t, dt){
+    panels.forEach(function(panel){
+      if (currentViz === "waves"){
+        drawWaves(panel, shape, t);
+      } else if (currentViz === "bars"){
+        var n = panel.bars.length, center = (n - 1) / 2;
+        for (var i = 0; i < n; i++){
+          var dist = Math.abs(i - center) / center;
+          var env = 1 - dist * 0.55;
+          var wob = 0.6 + 0.4 * Math.abs(Math.sin(t * 3.4 + i * 0.7));
+          panel.bars[i].style.height = Math.max(3, 5 + shape * 26 * env * wob).toFixed(1) + "px";
+          panel.bars[i].style.opacity = String(0.45 + 0.55 * shape * env);
+        }
+      } else if (currentViz === "tape"){
+        if (dt > 0){ panel.hist.push(shape); panel.hist.shift(); }
+        var m = panel.tape.length;
+        for (var k = 0; k < m; k++){
+          panel.tape[k].style.height = Math.max(2, 3 + panel.hist[k] * 26).toFixed(1) + "px";
+          panel.tape[k].style.opacity = k === m - 1 ? "1" : String(0.35 + 0.65 * (k / m));
+        }
+      }
+      if (panel.cap){
+        panel.cap.textContent = shape < 0.2 ? "тихо" : shape < 0.5 ? "ровно" : shape < 0.78 ? "хорошо" : "громко";
+      }
+    });
+
+    if (currentViz === "aura"){
+      var s1 = 1 + shape * 0.26, s2 = 1 + shape * 0.5;
+      document.querySelectorAll(".aura span").forEach(function(a){
+        var first = a.hasAttribute("data-aura") && a.getAttribute("data-aura") === "1";
+        a.style.transform = "scale(" + (first ? s1 : s2).toFixed(3) + ")";
+        a.style.opacity = String(first ? 0.55 + shape * 0.4 : 0.22 + shape * 0.35);
+      });
+    }
+  }
+
+  /* таймер записи */
+  var recStart = 0;
+  function fmt(ms){
+    var s = Math.floor(ms / 1000);
+    return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
+  }
+
+  var rafId = null, lastT = 0, clock = 0, tickLast = 0;
+  function loop(ts){
+    if (!lastT) lastT = ts;
+    var dt = Math.min(0.05, (ts - lastT) / 1000); lastT = ts;
+    clock += dt;
+
+    var raw = -1;
+    if (micState === "on") raw = readMic();
+    if (raw >= 0) targetLevel = raw; else targetLevel = nextSim(clock);
+
+    /* сглаживание: быстрая атака, плавное затухание */
+    if (targetLevel > level) level += (targetLevel - level) * 0.45;
+    else level += (targetLevel - level) * 0.12;
+
+    var shape = Math.pow(Math.max(0, level), 0.8);
+    drawAll(shape, clock, dt);
+
+    if (document.body.classList.contains("is-recording") && recStart){
+      capsTimes.forEach(function(el){ el.textContent = fmt(Date.now() - recStart); });
+    }
+    rafId = requestAnimationFrame(loop);
+  }
+
+  if (!reduceMotion){
+    rafId = requestAnimationFrame(loop);
+  } else {
+    /* без анимации: статичный «ровный» уровень */
+    drawAll(0.45, 0, 0);
+    targetLevel = level = 0.45;
+  }
+  window.addEventListener("pagehide", function(){
+    if (rafId) cancelAnimationFrame(rafId);
+    if (micStream) micStream.getTracks().forEach(function(tr){ tr.stop(); });
+  });
+
+  setViz(currentViz);
+  setRec(currentRec);
+  refreshRecLabel();
+
+  /* всплывающее подтверждение */
+  var toastEl = document.querySelector("[data-toast]");
+  var toastTimer = 0;
+  function showToast(msg){
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove("show"); }, 1900);
+  }
+
+  /* копирование распознанного текста */
+  var copyBtns = document.querySelectorAll("[data-copy]");
+  var copySrc = document.querySelector("[data-copy-text]");
+  if (copySrc){
+    copyBtns.forEach(function(copyBtn){
+      var copyLabel = copyBtn.querySelector("[data-copy-label]");
+      var copyTimer = 0;
+      copyBtn.addEventListener("click", function(){
+        var text = copySrc.innerText.trim();
+        var done = function(){
+          if (copyLabel) copyLabel.textContent = "Скопировано";
+          copyBtn.classList.add("is-done");
+          showToast(text ? "Скопировано — вставьте в любое поле" : "Поле пустое — нечего копировать");
+          clearTimeout(copyTimer);
+          copyTimer = setTimeout(function(){
+            if (copyLabel) copyLabel.textContent = "Скопировать";
+            copyBtn.classList.remove("is-done");
+          }, 1400);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(text).then(done, function(){ done(); });
+        } else {
+          var ta = document.createElement("textarea");
+          ta.value = text; document.body.appendChild(ta); ta.select();
+          try { document.execCommand("copy"); } catch (e) {}
+          ta.remove(); done();
+        }
+      });
+    });
+  }
+
+  /* инструкция */
+  var helpModal = document.querySelector("[data-help-modal]");
+  var helpOpeners = document.querySelectorAll("[data-help-open]");
+  var helpClosers = document.querySelectorAll("[data-help-close]");
+  function setHelp(open){
+    if (!helpModal) return;
+    helpModal.hidden = !open;
+    document.body.style.overflow = open ? "hidden" : "";
+    if (open){
+      var close = helpModal.querySelector("[data-help-close]");
+      if (close) close.focus();
+    }
+  }
+  helpOpeners.forEach(function(btn){ btn.addEventListener("click", function(){ setHelp(true); }); });
+  helpClosers.forEach(function(btn){ btn.addEventListener("click", function(){ setHelp(false); }); });
+  if (helpModal){
+    helpModal.addEventListener("click", function(ev){
+      if (ev.target === helpModal) setHelp(false);
+    });
+  }
+  document.addEventListener("keydown", function(ev){
+    if (ev.key === "Escape" && helpModal && !helpModal.hidden) setHelp(false);
+  });
+
+  /* копирование последней вставки на клавиатуре */
+  var kbCopyBtn = document.querySelector("[data-kb-copy]");
+  var kbCopyLabel = document.querySelector("[data-kb-copy-label]");
+  var kbLastText = document.querySelector("[data-kb-last-text]");
+  if (kbCopyBtn && kbLastText){
+    var kbTimer = 0;
+    kbCopyBtn.addEventListener("click", function(){
+      var text = kbLastText.innerText.trim();
+      var done = function(){
+        if (kbCopyLabel) kbCopyLabel.textContent = "Готово";
+        clearTimeout(kbTimer);
+        kbTimer = setTimeout(function(){
+          if (kbCopyLabel) kbCopyLabel.textContent = "Скопировать";
+        }, 1400);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        ta.remove(); done();
+      }
+    });
+  }
+
+  apply(saved.concept || "aurora", saved.theme || "dark");
+})();
+</script>
+<script>
+(function(){
+  var docks = document.querySelectorAll("[data-fab-demo]");
+  docks.forEach(function(dock){
+    function setRec(on){
+      dock.classList.toggle("rec", on);
+      var starter = dock.querySelector(".fbtn.main, .caps-start");
+      if (starter) starter.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    dock.addEventListener("click", function(ev){
+      var btn = ev.target.closest("button");
+      if (!btn || !dock.contains(btn)) return;
+      if (btn.classList.contains("main") || btn.classList.contains("caps-start")) {
+        setRec(!dock.classList.contains("rec"));
+      } else if (btn.classList.contains("side") || btn.classList.contains("caps-btn")) {
+        setRec(false);
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>
+

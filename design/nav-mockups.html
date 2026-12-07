@@ -1,0 +1,697 @@
+﻿<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Голосовой ввод — навигация внизу, 3 варианта</title>
+<style>
+:root{
+  --bg:#06080c; --ink:#f3f6fb; --ink2:#b3bfd2; --ink3:#7b879b;
+  --glass:rgba(255,255,255,.065); --glass2:rgba(255,255,255,.12);
+  --stroke:rgba(255,255,255,.13); --stroke2:rgba(255,255,255,.24);
+  --card:rgba(255,255,255,.045); --card2:rgba(255,255,255,.08);
+  --field:rgba(6,9,14,.5);
+  --ok:#79e6ac; --warn:#ffcf7a; --danger:#ff8e8e;
+  --a1:#8de2ff; --a2:#a98cff; --a3:#f08bff;
+  --shadow:0 26px 60px -26px rgba(0,0,0,.9);
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#f5f8fd; --ink:#0c1118; --ink2:#3f4b5d; --ink3:#6d7a8d;
+  --glass:rgba(255,255,255,.8); --glass2:rgba(255,255,255,.95);
+  --stroke:rgba(18,32,55,.12); --stroke2:rgba(255,255,255,.9);
+  --card:rgba(255,255,255,.82); --card2:rgba(255,255,255,.96);
+  --field:rgba(242,246,252,.9);
+  --ok:#0f9b5f; --warn:#a9761b; --danger:#c93a4f;
+  --a1:#0d8fb8; --a2:#6b4ee6; --a3:#b92bd6;
+  --shadow:0 26px 60px -30px rgba(24,36,56,.45);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  background:var(--bg); color:var(--ink); min-height:100vh;
+  -webkit-font-smoothing:antialiased; transition:background .4s,color .4s;
+}
+.blobs{position:fixed; inset:-20vmax; z-index:0; pointer-events:none; filter:saturate(115%)}
+.blob{position:absolute; border-radius:50%; filter:blur(80px); opacity:.75; mix-blend-mode:screen; animation:drift 28s ease-in-out infinite}
+:root[data-theme="light"] .blob{mix-blend-mode:multiply; opacity:.28}
+.b1{width:44vmax;height:44vmax; left:4%; top:-8%; background:radial-gradient(circle,#1f6bff,#0b2d7a 60%,transparent 72%)}
+.b2{width:38vmax;height:38vmax; right:2%; top:2%; background:radial-gradient(circle,#a04bff,#3d1a7a 60%,transparent 72%); animation-delay:-9s}
+.b3{width:46vmax;height:46vmax; left:30%; bottom:-24%; background:radial-gradient(circle,#00c8c8,#04484f 60%,transparent 72%); animation-delay:-17s}
+:root[data-theme="light"] .b1{background:radial-gradient(circle,#83b6ff,transparent 68%)}
+:root[data-theme="light"] .b2{background:radial-gradient(circle,#e6b8ff,#bde0ff 55%,transparent 70%)}
+:root[data-theme="light"] .b3{background:radial-gradient(circle,#a8f0e4,#cfe4ff 55%,transparent 70%)}
+@keyframes drift{0%,100%{transform:translate3d(0,0,0) scale(1)}33%{transform:translate3d(4vmax,-3vmax,0) scale(1.07)}66%{transform:translate3d(-3vmax,4vmax,0) scale(.95)}}
+
+.wrap{position:relative; z-index:1; max-width:1220px; margin:0 auto; padding:32px 22px 60px}
+.top{display:flex; flex-wrap:wrap; gap:16px; align-items:flex-end; justify-content:space-between; margin-bottom:22px}
+.kicker{font-size:11.5px; letter-spacing:.18em; text-transform:uppercase; color:var(--ink3); margin:0 0 9px}
+h1{font-size:clamp(23px,3.2vw,34px); line-height:1.12; margin:0; font-weight:640; letter-spacing:-.02em}
+h1 span{color:var(--ink3); font-weight:420}
+.pill{display:inline-flex; gap:2px; padding:4px; border-radius:999px; background:var(--glass); border:1px solid var(--stroke); backdrop-filter:blur(16px)}
+.pill button{appearance:none; border:0; cursor:pointer; font:inherit; font-size:13px; color:var(--ink2); background:transparent; padding:8px 14px; border-radius:999px; transition:.2s}
+.pill button[aria-pressed="true"]{color:var(--ink); background:var(--glass2)}
+
+.phones{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:26px; align-items:start; margin-top:26px}
+@media (max-width:1080px){.phones{grid-template-columns:1fr; max-width:420px; margin-inline:auto}}
+.variant{display:flex; flex-direction:column; gap:14px; align-items:center}
+.vhead{align-self:stretch; padding:0 6px}
+.vhead h2{font-size:15px; margin:0 0 5px; font-weight:620; letter-spacing:-.01em}
+.vhead p{margin:0; font-size:12.5px; line-height:1.5; color:var(--ink3)}
+
+.phone{width:100%; max-width:348px; aspect-ratio:348/712; border-radius:42px; padding:9px; position:relative; isolation:isolate;
+  background:linear-gradient(155deg,rgba(255,255,255,.22),rgba(255,255,255,.03) 40%,rgba(255,255,255,.14));
+  box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.32), 0 0 0 1px rgba(255,255,255,.09)}
+:root[data-theme="light"] .phone{background:linear-gradient(155deg,#fff,#eef3fa 45%,#fff)}
+.screen{position:relative; width:100%; height:100%; border-radius:34px; overflow:hidden; display:flex; flex-direction:column;
+  background:rgba(9,12,18,.55); backdrop-filter:blur(26px) saturate(150%)}
+:root[data-theme="light"] .screen{background:rgba(255,255,255,.55)}
+.notch{position:absolute; top:9px; left:50%; transform:translateX(-50%); width:88px; height:21px; border-radius:13px; background:rgba(0,0,0,.6); z-index:8}
+:root[data-theme="light"] .notch{background:rgba(12,17,24,.85)}
+.status{position:relative; z-index:7; display:flex; justify-content:space-between; align-items:center; padding:13px 20px 2px; font-size:10.5px; color:var(--ink2)}
+.status .dots{display:flex; gap:4px; align-items:center}
+.status .dots i{width:5px; height:5px; border-radius:50%; background:var(--ink2); opacity:.75; display:block}
+.body{flex:1; overflow-y:auto; overflow-x:hidden; padding:6px 14px 14px; scrollbar-width:none; position:relative; z-index:4;
+  -webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 18px),transparent); mask-image:linear-gradient(180deg,#000 calc(100% - 18px),transparent)}
+.body::-webkit-scrollbar{display:none}
+.page{display:none}
+.page.active{display:block; animation:fade .22s ease}
+@keyframes fade{from{opacity:0; transform:translateY(5px)}to{opacity:1; transform:none}}
+
+/* ---------- общие блоки ---------- */
+.hi{padding:6px 2px 12px}
+.hi .k{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink3)}
+.hi .t{font-size:20px; font-weight:640; letter-spacing:-.02em; margin:3px 0 6px}
+.chip{display:inline-flex; align-items:center; gap:5px; font-size:10px; color:var(--ink2); padding:4px 9px; border-radius:999px; background:var(--glass); border:1px solid var(--stroke)}
+.chip.ok{color:var(--ok)}
+.chip .dot{width:5px; height:5px; border-radius:50%; background:currentColor}
+.card{background:var(--card); border:1px solid var(--stroke); border-radius:18px; padding:13px; margin-bottom:10px}
+.card h3{margin:0 0 3px; font-size:12.5px; font-weight:620}
+.card .sub{margin:0; font-size:10.5px; line-height:1.45; color:var(--ink3)}
+.setup-top{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px}
+.ring{--p:67; width:44px; height:44px; border-radius:50%; flex:0 0 auto; display:grid; place-items:center; font-size:10.5px; font-weight:650;
+  background:conic-gradient(var(--a1) calc(var(--p)*1%), rgba(255,255,255,.09) 0)}
+.ring::before{content:""; position:absolute}
+.ring span{width:34px; height:34px; border-radius:50%; background:rgba(9,12,18,.92); display:grid; place-items:center}
+:root[data-theme="light"] .ring span{background:#fbfdff}
+.steps{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:7px}
+.steps li{display:flex; align-items:center; gap:9px; font-size:11.5px; color:var(--ink2); line-height:1.35}
+.steps li b{color:var(--ink); font-weight:560}
+.mark{width:17px; height:17px; border-radius:50%; flex:0 0 auto; display:grid; place-items:center; font-size:9px;
+  border:1px solid var(--stroke); color:var(--ink3)}
+.steps li.done .mark{background:rgba(121,230,172,.16); border-color:rgba(121,230,172,.5); color:var(--ok)}
+.steps li.todo .mark{border-color:rgba(255,207,122,.55); color:var(--warn)}
+.steps li .go{margin-left:auto; font-size:10px; padding:5px 9px; border-radius:9px; background:var(--glass2); border:1px solid var(--stroke); color:var(--ink); cursor:pointer}
+.wpm{display:flex; align-items:flex-end; gap:14px}
+.wpm b{font-size:26px; line-height:1; letter-spacing:-.03em; font-weight:660}
+.wpm span{display:block; font-size:9.5px; color:var(--ink3); margin-top:4px}
+.wpm .vs{align-self:center; font-size:10px; color:var(--ink3); padding-bottom:14px}
+.bars{display:flex; gap:5px; align-items:flex-end; height:44px; margin-top:11px}
+.bars i{flex:1; border-radius:5px 5px 3px 3px; background:linear-gradient(180deg,var(--a2),rgba(169,140,255,.22)); display:block}
+.bars i.hot{background:linear-gradient(180deg,var(--a1),rgba(141,226,255,.25))}
+.foot-note{margin:10px 0 0; font-size:10px; color:var(--ink3); display:flex; justify-content:space-between; gap:8px}
+.banner{display:flex; gap:10px; align-items:center; background:linear-gradient(120deg,rgba(141,226,255,.16),rgba(169,140,255,.16)); border:1px solid var(--stroke); border-radius:16px; padding:11px 12px; margin-bottom:10px}
+.banner .txt{flex:1; font-size:11px; line-height:1.4; color:var(--ink)}
+.banner .txt b{display:block; font-size:11.5px; font-weight:620; margin-bottom:2px}
+.banner button{border:0; border-radius:10px; padding:7px 10px; font-size:10.5px; font-weight:600; color:#0a1017;
+  background:linear-gradient(120deg,var(--a1),var(--a2)); cursor:pointer}
+:root[data-theme="light"] .banner button{color:#fff}
+
+.examples{margin-top:2px}
+.ex{display:flex; gap:10px; align-items:flex-start; background:var(--card); border:1px solid var(--stroke); border-radius:16px; padding:11px; margin-bottom:8px}
+.ex:last-child{margin-bottom:0}
+.ex .ic{width:28px; height:28px; border-radius:9px; flex:0 0 auto; display:grid; place-items:center; background:var(--glass2); border:1px solid var(--stroke)}
+.ex .ic svg{width:14px; height:14px; color:var(--a1)}
+.ex .txt{font-size:10.5px; line-height:1.45; color:var(--ink3)}
+.ex .txt b{display:block; font-size:11.5px; color:var(--ink); font-weight:580; margin-bottom:2px}
+.ex .q{font-style:italic; color:var(--ink2)}
+
+/* ---------- верхние списки ---------- */
+.sec-title{font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink3); margin:12px 2px 7px}
+.rows{background:var(--card); border:1px solid var(--stroke); border-radius:16px; overflow:hidden}
+.row{display:flex; align-items:center; gap:10px; padding:11px 12px; border-bottom:1px solid var(--stroke)}
+.row:last-child{border-bottom:0}
+.row .t{flex:1}
+.row .t b{display:block; font-size:11.5px; font-weight:560}
+.row .t span{display:block; font-size:9.5px; color:var(--ink3); margin-top:2px}
+.sw{width:34px; height:20px; border-radius:999px; background:rgba(255,255,255,.13); position:relative; flex:0 0 auto; border:1px solid var(--stroke)}
+.sw::after{content:""; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:var(--ink2); transition:.2s}
+.sw.on{background:linear-gradient(120deg,var(--a1),var(--a2)); border-color:transparent}
+.sw.on::after{left:16px; background:#08111a}
+
+/* ---------- помощь ---------- */
+.help-hero{text-align:left; padding:10px 2px 14px}
+.help-hero .big{font-size:22px; font-weight:660; letter-spacing:-.02em; margin:4px 0 6px}
+.help-hero p{margin:0; font-size:11px; line-height:1.5; color:var(--ink3)}
+.num{display:flex; gap:11px; align-items:flex-start}
+.num .n{width:22px; height:22px; border-radius:50%; flex:0 0 auto; display:grid; place-items:center; font-size:10.5px; font-weight:650;
+  color:#08111a; background:linear-gradient(120deg,var(--a1),var(--a2))}
+.num .t{flex:1}
+.num .t b{display:block; font-size:11.5px; margin-bottom:2px}
+.num .t span{font-size:10px; line-height:1.45; color:var(--ink3); display:block}
+.num .t .go{margin-top:7px; display:inline-block; font-size:10px; padding:5px 10px; border-radius:9px; background:var(--glass2); border:1px solid var(--stroke); color:var(--ink); cursor:pointer}
+details{border-bottom:1px solid var(--stroke); padding:10px 0}
+details:last-child{border-bottom:0}
+summary{cursor:pointer; font-size:11.5px; list-style:none; display:flex; justify-content:space-between; gap:8px; color:var(--ink)}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+"; color:var(--ink3); font-size:14px; line-height:1}
+details[open] summary::after{content:"–"}
+details p{margin:7px 0 0; font-size:10.5px; line-height:1.5; color:var(--ink3)}
+
+/* ---------- тест ---------- */
+.phrase{font-size:13.5px; line-height:1.55; margin:8px 0 0; color:var(--ink)}
+.micwrap{display:flex; flex-direction:column; align-items:center; gap:10px; padding:20px 0 8px}
+.micbig{width:96px; height:96px; border-radius:50%; display:grid; place-items:center; cursor:pointer; border:1px solid rgba(141,226,255,.35);
+  background:radial-gradient(circle at 32% 26%,rgba(141,226,255,.35),rgba(169,140,255,.25) 45%,rgba(240,139,255,.18) 72%,rgba(9,12,18,.2));
+  box-shadow:0 18px 40px -18px rgba(141,226,255,.55), inset 0 1px 0 rgba(255,255,255,.35)}
+.micbig svg{width:34px; height:34px}
+.micbig .grad{color:#dff4ff}
+:root[data-theme="light"] .micbig svg{color:#0d7ea8}
+.micwrap .hint{font-size:10px; color:var(--ink3)}
+.res{display:flex; gap:12px; margin-top:2px}
+.res .m{flex:1}
+.res .m b{display:block; font-size:17px; letter-spacing:-.02em; font-weight:640}
+.res .m span{font-size:9.5px; color:var(--ink3)}
+
+/* ---------- навигация ---------- */
+.nav{position:relative; z-index:9; flex:0 0 auto}
+.nav button{appearance:none; border:0; background:transparent; font:inherit; cursor:pointer; color:var(--ink3);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:6px 2px; border-radius:14px; transition:color .2s,background .2s}
+.nav button svg{width:20px; height:20px; display:block}
+.nav button span{font-size:8.5px; letter-spacing:.01em}
+.nav button[aria-current="page"]{color:var(--ink)}
+.nav button:focus-visible{outline:2px solid var(--a1); outline-offset:2px}
+
+/* A: плавающая пилюля */
+.nav-a{margin:0 12px 14px; display:grid; grid-template-columns:repeat(4,1fr); gap:2px; padding:5px;
+  background:rgba(14,19,28,.72); border:1px solid var(--stroke); border-radius:22px; backdrop-filter:blur(20px) saturate(160%);
+  box-shadow:0 14px 30px -18px rgba(0,0,0,.9), inset 0 1px 0 var(--stroke2)}
+:root[data-theme="light"] .nav-a{background:rgba(255,255,255,.86)}
+.nav-a button[aria-current="page"]{background:linear-gradient(140deg,rgba(141,226,255,.18),rgba(169,140,255,.2)); color:var(--ink)}
+.nav-a button[aria-current="page"] svg{color:var(--a1)}
+
+/* B: широкая панель с подписями */
+.nav-b{margin:0; display:grid; grid-template-columns:repeat(4,1fr); padding:8px 6px 14px;
+  background:rgba(11,15,22,.88); border-top:1px solid var(--stroke); border-radius:22px 22px 0 0; backdrop-filter:blur(22px)}
+:root[data-theme="light"] .nav-b{background:rgba(255,255,255,.92)}
+.nav-b button{position:relative; gap:4px; padding-top:10px}
+.nav-b button::before{content:""; position:absolute; top:0; left:50%; transform:translateX(-50%) scaleX(.2); width:26px; height:3px; border-radius:3px;
+  background:linear-gradient(90deg,var(--a1),var(--a2)); opacity:0; transition:.22s}
+.nav-b button[aria-current="page"]::before{opacity:1; transform:translateX(-50%) scaleX(1)}
+.nav-b button[aria-current="page"] svg{color:var(--a1)}
+.nav-b button span{font-size:9.5px}
+
+/* C: док с большой кнопкой теста */
+.nav-c{margin:0 12px 14px; display:grid; grid-template-columns:repeat(4,1fr); align-items:end; gap:2px;
+  padding:6px 6px 8px; background:rgba(14,19,28,.7); border:1px solid var(--stroke); border-radius:24px; backdrop-filter:blur(20px)}
+:root[data-theme="light"] .nav-c{background:rgba(255,255,255,.86)}
+.nav-c button[aria-current="page"]{color:var(--ink)}
+.nav-c button[aria-current="page"] svg{color:var(--a1)}
+.nav-c button.mic{transform:translateY(-16px)}
+.nav-c button.mic .disc{width:54px; height:54px; border-radius:50%; display:grid; place-items:center; color:#08111a;
+  background:linear-gradient(140deg,var(--a1),var(--a2) 55%,var(--a3)); box-shadow:0 14px 26px -14px rgba(169,140,255,.9), inset 0 1px 0 rgba(255,255,255,.5)}
+.nav-c button.mic .disc svg{width:24px; height:24px; color:#08111a}
+.nav-c button.mic span{margin-top:2px}
+
+/* ---------- подписи под макетами ---------- */
+.tags{display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-top:2px}
+.tag{font-size:10px; color:var(--ink2); padding:4px 9px; border-radius:999px; background:var(--glass); border:1px solid var(--stroke)}
+
+.notes{margin-top:34px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px}
+@media (max-width:1080px){.notes{grid-template-columns:1fr}}
+.note{background:var(--card); border:1px solid var(--stroke); border-radius:18px; padding:14px}
+.note h4{margin:0 0 6px; font-size:12.5px}
+.note ul{margin:0; padding-left:16px; font-size:11px; line-height:1.6; color:var(--ink2)}
+.note .bad{color:var(--warn)}
+footer.page-foot{margin-top:26px; font-size:10.5px; color:var(--ink3); text-align:center}
+</style>
+</head>
+<body>
+<div class="blobs"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <p class="kicker">Голосовой ввод · редизайн навигации</p>
+      <h1>Три варианта нижней навигации <span>и главного экрана</span></h1>
+    </div>
+    <div class="pill" role="group" aria-label="Тема">
+      <button type="button" data-theme-btn="dark" aria-pressed="true">Тёмная</button>
+      <button type="button" data-theme-btn="light" aria-pressed="false">Светлая</button>
+    </div>
+  </header>
+
+  <section class="phones">
+
+    <!-- ================= ВАРИАНТ A ================= -->
+    <article class="variant">
+      <div class="phone">
+        <div class="screen">
+          <div class="notch"></div>
+          <div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i><i></i></span></div>
+          <div class="body">
+
+            <section class="page active" data-page="home">
+              <div class="hi">
+                <div class="k">Голосовой ввод</div>
+                <div class="t">Почти всё готово</div>
+                <span class="chip ok"><i class="dot"></i>Модель загружена</span>
+              </div>
+
+              <div class="card">
+                <div class="setup-top">
+                  <div>
+                    <h3>Включите три вещи</h3>
+                    <p class="sub">Без них кнопка не появится над клавиатурой</p>
+                  </div>
+                  <div class="ring" style="--p:67"><span>2/3</span></div>
+                </div>
+                <ul class="steps">
+                  <li class="done"><i class="mark">✓</i><span><b>Микрофон</b> разрешён приложению</span></li>
+                  <li class="done"><i class="mark">✓</i><span><b>Поверх окон</b> — кнопку видно в любом приложении</span></li>
+                  <li class="todo"><i class="mark">!</i><span><b>Специальные возможности</b> — без них кнопка не появляется у клавиатуры</span></li>
+                </ul>
+                <button class="go" style="margin-top:10px; width:100%; padding:9px; border-radius:11px; border:1px solid var(--stroke); background:var(--glass2); color:var(--ink); font-size:11px; cursor:pointer">Открыть специальные возможности</button>
+              </div>
+
+              <div class="card">
+                <h3>Вы говорите быстрее, чем печатаете</h3>
+                <div class="wpm">
+                  <div><b>132</b><span>слова в минуту</span></div>
+                  <div class="vs">против</div>
+                  <div><b style="font-size:20px; color:var(--ink3)">38</b><span>на клавиатуре</span></div>
+                </div>
+                <div class="bars">
+                  <i style="height:28%"></i><i style="height:44%" class="hot"></i><i style="height:36%"></i><i style="height:62%" class="hot"></i><i style="height:48%"></i><i style="height:78%" class="hot"></i><i style="height:56%"></i>
+                </div>
+                <p class="foot-note"><span>За неделю: ≈ 41 минута</span><span>8 диктовок</span></p>
+              </div>
+
+              <div class="sec-title">Где это уже экономит время</div>
+              <div class="examples">
+                <div class="ex">
+                  <div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 4 3 11l6 2.2L11 20l10-16Z" opacity=".9"/></svg></div>
+                  <div class="txt"><b>Ответ в Telegram</b><span class="q">«скинул макет, посмотри до вечера»</span><br>2 секунды вместо 20</div>
+                </div>
+
+              </div>
+            </section>
+
+          </div>
+
+          <nav class="nav nav-a" aria-label="Основная навигация">
+            <button type="button" data-go="home" aria-current="page">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11.4 12 4l8 7.4V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1Z"/></svg>
+              <span>Главная</span>
+            </button>
+            <button type="button" data-go="help">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.6"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.8.7-.8 1.3v.4" stroke-linecap="round"/><circle cx="12" cy="16.8" r="1" fill="currentColor" stroke="none"/></svg>
+              <span>Помощь</span>
+            </button>
+            <button type="button" data-go="test">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg>
+              <span>Тест</span>
+            </button>
+            <button type="button" data-go="settings">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h7M16 17h3"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="14" cy="17" r="2"/></svg>
+              <span>Настройки</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+      <div class="vhead">
+        <h2>A · Плавающая пилюля</h2>
+        <p>Четыре равных пункта в стеклянной капсуле. Главный экран — про включение: чек-лист из трёх разрешений, прогресс и сразу польза в цифрах.</p>
+      </div>
+      <div class="tags"><span class="tag">привычно</span><span class="tag">не мешает контенту</span><span class="tag">онбординг на виду</span></div>
+    </article>
+
+    <!-- ================= ВАРИАНТ B ================= -->
+    <article class="variant">
+      <div class="phone">
+        <div class="screen">
+          <div class="notch"></div>
+          <div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i><i></i></span></div>
+          <div class="body">
+
+            <section class="page active" data-page="home">
+              <div class="hi">
+                <div class="k">Статистика</div>
+                <div class="t">Вы в 3,5 раза быстрее</div>
+              </div>
+
+              <div class="banner">
+                <div class="txt"><b>Остался один шаг</b>Специальные возможности — кнопка у клавиатуры</div>
+                <button type="button">Включить</button>
+              </div>
+
+              <div class="card">
+                <h3>Скорость речи</h3>
+                <div class="wpm">
+                  <div><b>132</b><span>слова в минуту</span></div>
+                  <div class="vs">/</div>
+                  <div><b style="font-size:20px; color:var(--ink3)">38</b><span>клавиатура</span></div>
+                </div>
+                <div class="bars">
+                  <i style="height:34%"></i><i style="height:52%" class="hot"></i><i style="height:40%"></i><i style="height:70%" class="hot"></i><i style="height:58%"></i><i style="height:88%" class="hot"></i><i style="height:64%"></i>
+                </div>
+                <p class="foot-note"><span>пн · вт · ср · чт · пт · сб · вс</span><span>132 в пике</span></p>
+              </div>
+
+              <div class="card">
+                <h3>За неделю</h3>
+                <div class="res">
+                  <div class="m"><b>41 мин</b><span>сэкономлено</span></div>
+                  <div class="m"><b>8</b><span>диктовок</span></div>
+                  <div class="m"><b>1 240</b><span>слов</span></div>
+                </div>
+              </div>
+
+              <div class="sec-title">Примеры использования</div>
+              <div class="examples">
+                <div class="ex">
+                  <div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 4 3 11l6 2.2L11 20l10-16Z" opacity=".9"/></svg></div>
+                  <div class="txt"><b>Созвон → заметки</b>итоги встречи наговорены за минуту</div>
+                </div>
+                <div class="ex">
+                  <div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3h9l4 4v14H6z" opacity=".2"/><path d="M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.8" fill="none"/></svg></div>
+                  <div class="txt"><b>ТЗ в мессенджере</b>длинное сообщение голосом, без опечаток</div>
+                </div>
+              </div>
+            </section>
+
+          </div>
+
+          <nav class="nav nav-b" aria-label="Основная навигация">
+            <button type="button" data-go="home" aria-current="page">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11.4 12 4l8 7.4V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1Z"/></svg>
+              <span>Главная</span>
+            </button>
+            <button type="button" data-go="help">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.6"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.8.7-.8 1.3v.4" stroke-linecap="round"/><circle cx="12" cy="16.8" r="1" fill="currentColor" stroke="none"/></svg>
+              <span>Помощь</span>
+            </button>
+            <button type="button" data-go="test">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg>
+              <span>Тест</span>
+            </button>
+            <button type="button" data-go="settings">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h7M16 17h3"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="14" cy="17" r="2"/></svg>
+              <span>Настройки</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+      <div class="vhead">
+        <h2>B · Панель с подписями</h2>
+        <p>Полноширинная панель, подписи у всех пунктов, активный раздел отмечен полоской. Главный экран — дашборд: сначала польза и цифры, онбординг одной строкой сверху.</p>
+      </div>
+      <div class="tags"><span class="tag">читаемо</span><span class="tag">статистика на первом плане</span><span class="tag">больше системности</span></div>
+    </article>
+
+    <!-- ================= ВАРИАНТ C ================= -->
+    <article class="variant">
+      <div class="phone">
+        <div class="screen">
+          <div class="notch"></div>
+          <div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i><i></i></span></div>
+          <div class="body">
+
+            <section class="page active" data-page="home">
+              <div class="hi" style="text-align:center; padding-top:6px">
+                <div class="k">Добро пожаловать</div>
+                <div class="t" style="font-size:22px">Начните говорить</div>
+                <p class="sub" style="margin:0 auto; max-width:236px">Держите кнопку — текст появится в любом поле</p>
+              </div>
+
+              <div class="micwrap" style="padding:0 0 2px">
+                <div class="micbig" style="width:82px; height:82px">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="9" y="2.6" width="6" height="11.4" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17.4v4M9 21.4h6"/></svg>
+                </div>
+                <span class="hint">нажмите и удерживайте</span>
+              </div>
+
+              <div class="card">
+                <div class="setup-top">
+                  <div>
+                    <h3>Подготовка</h3>
+                    <p class="sub">2 из 3 готово</p>
+                  </div>
+                  <div class="ring" style="--p:67"><span>2/3</span></div>
+                </div>
+                <ul class="steps">
+                  <li class="done"><i class="mark">✓</i><span>Микрофон</span></li>
+                  <li class="done"><i class="mark">✓</i><span>Поверх других приложений</span></li>
+                  <li class="todo"><i class="mark">!</i><span>Специальные возможности</span><button class="go" type="button">Открыть</button></li>
+                </ul>
+              </div>
+
+              <div class="sec-title">Быстрые сценарии</div>
+              <div class="examples">
+                <div class="ex">
+                  <div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 4 3 11l6 2.2L11 20l10-16Z" opacity=".9"/></svg></div>
+                  <div class="txt"><b>«Ответь, что буду в 19:00»</b>вставится в чат, который открыт</div>
+                </div>
+                <div class="ex">
+                  <div class="ic"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 3h9l4 4v14H6z" opacity=".2"/><path d="M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.8" fill="none"/></svg></div>
+                  <div class="txt"><b>«Список дел: ...»</b>заметка голосом, без рук</div>
+                </div>
+              </div>
+            </section>
+
+          </div>
+
+          <nav class="nav nav-c" aria-label="Основная навигация">
+            <button type="button" data-go="home" aria-current="page">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11.4 12 4l8 7.4V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1Z"/></svg>
+              <span>Главная</span>
+            </button>
+            <button type="button" data-go="help">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.6"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.8.7-.8 1.3v.4" stroke-linecap="round"/><circle cx="12" cy="16.8" r="1" fill="currentColor" stroke="none"/></svg>
+              <span>Помощь</span>
+            </button>
+            <button type="button" class="mic" data-go="test">
+              <i class="disc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/></svg></i>
+              <span>Тест</span>
+            </button>
+            <button type="button" data-go="settings">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h7M16 17h3"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="14" cy="17" r="2"/></svg>
+              <span>Настройки</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+      <div class="vhead">
+        <h2>C · Док с кнопкой теста</h2>
+        <p>Тест голоса вынесен в центр крупной кнопкой, остальное — компактные иконки. Главный экран-приветствие: большое кольцо микрофона, чек-лист и сценарии.</p>
+      </div>
+      <div class="tags"><span class="tag">крупный акцент</span><span class="tag">тест всегда под рукой</span><span class="tag">больше воздуха</span></div>
+    </article>
+
+  </section>
+
+  <section class="notes">
+    <div class="note">
+      <h4>A · Плавающая пилюля</h4>
+      <ul>
+        <li>Не перекрывает нижние элементы списков.</li>
+        <li>Онбординг первым блоком — новичок сразу видит, что включить.</li>
+        <li class="bad">Плавающая панель может конфликтовать с жестом «домой».</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h4>B · Панель с подписями</h4>
+      <ul>
+        <li>Максимально понятно: подписи у всех разделов.</li>
+        <li>Дашборд продаёт приложение цифрами, инструкция не мешает.</li>
+        <li class="bad">Занимает больше высоты экрана.</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h4>C · Док с кнопкой теста</h4>
+      <ul>
+        <li>Тест голоса — главное действие, всегда в один тап.</li>
+        <li>Крупный микрофон задаёт тон «это про голос».</li>
+        <li class="bad">Непривычная иконка «Настройки» без подписи.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer class="page-foot">Все три варианта используют один и тот же набор экранов: главная, помощь, тест голоса, настройки. Переключение вкладок работает.</footer>
+</div>
+
+<!-- ================= общие экраны ================= -->
+<template id="tpl-help">
+  <section class="page" data-page="help">
+    <div class="help-hero">
+      <div class="k" style="font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink3)">Помощь</div>
+      <div class="big">Чтобы кнопка появилась</div>
+      <p>Три разрешения — и микрофон будет над клавиатурой в любом приложении.</p>
+    </div>
+
+    <div class="card" style="display:flex; flex-direction:column; gap:12px">
+      <div class="num">
+        <i class="n">1</i>
+        <div class="t">
+          <b>Специальные возможности</b>
+          <span>Настройки → Специальные возможности → «Голосовой ввод»</span>
+          <button class="go" type="button">Открыть</button>
+        </div>
+      </div>
+      <div class="num">
+        <i class="n">2</i>
+        <div class="t">
+          <b>Микрофон</b>
+          <span>Разрешение уже выдано при первом запуске</span>
+          <span style="color:var(--ok); margin-top:5px">включено</span>
+        </div>
+      </div>
+      <div class="num">
+        <i class="n">3</i>
+        <div class="t">
+          <b>Поверх других приложений</b>
+          <span>Нужно, чтобы кнопку было видно в Telegram, почте и браузере</span>
+          <button class="go" type="button">Разрешить</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec-title">Частые вопросы</div>
+    <div class="card" style="padding:4px 13px">
+      <details open>
+        <summary>Кнопка не появляется</summary>
+        <p>Проверьте, что специальные возможности включены и клавиатура открыта. Кнопка показывается, пока на экране есть клавиатура.</p>
+      </details>
+      <details>
+        <summary>Текст не вставляется</summary>
+        <p>В некоторых полях запрещена вставка. В этом случае текст кладётся в буфер — вставьте его долгим нажатием.</p>
+      </details>
+      <details>
+        <summary>Работает без интернета?</summary>
+        <p>Да. Модель встроена в приложение, запись и распознавание идут на телефоне.</p>
+      </details>
+    </div>
+
+    <div class="card" style="display:flex; align-items:center; gap:10px">
+      <div style="flex:1">
+        <h3>Проверить голос</h3>
+        <p class="sub">30 секунд: скорость, точность, сравнение с клавиатурой</p>
+      </div>
+      <button class="go" type="button" data-go="test" style="font-size:10.5px; padding:7px 11px; border-radius:10px; background:var(--glass2); border:1px solid var(--stroke); color:var(--ink); cursor:pointer">Тест</button>
+    </div>
+  </section>
+</template>
+
+<template id="tpl-settings">
+  <section class="page" data-page="settings">
+    <div class="hi">
+      <div class="k">Настройки</div>
+      <div class="t">Под себя</div>
+    </div>
+
+    <div class="sec-title">Микрофон</div>
+    <div class="rows">
+      <div class="row"><div class="t"><b>Шумоподавление</b><span>шумодав и АРУ телефона</span></div><i class="sw on"></i></div>
+      <div class="row"><div class="t"><b>Удержание для записи</b><span>держите кнопку, пока говорите</span></div><i class="sw on"></i></div>
+    </div>
+
+    <div class="sec-title">Текст</div>
+    <div class="rows">
+      <div class="row"><div class="t"><b>Чистка текста</b><span>филлеры, повторы, тире, кавычки</span></div><i class="sw on"></i></div>
+      <div class="row"><div class="t"><b>Английские названия</b><span>Docker, GitHub, Telegram</span></div><i class="sw on"></i></div>
+      <div class="row"><div class="t"><b>Оформление</b><span>заглавные, пробелы, без точки в конце</span></div><i class="sw on"></i></div>
+    </div>
+
+    <div class="sec-title">Модель</div>
+    <div class="rows">
+      <div class="row"><div class="t"><b>GigaAM v4</b><span>встроена в приложение · 247 МБ</span></div><span class="chip ok" style="font-size:9px">выбрана</span></div>
+      <div class="row"><div class="t"><b>Языковые модели</b><span>скачать дополнительные</span></div><span style="color:var(--ink3); font-size:14px">›</span></div>
+    </div>
+
+    <div class="sec-title">История и данные</div>
+    <div class="rows">
+      <div class="row"><div class="t"><b>Сохранять историю</b><span>последние 50 расшифровок</span></div><i class="sw on"></i></div>
+      <div class="row"><div class="t"><b>Очистить историю</b><span>удалить все записи</span></div><span style="color:var(--ink3); font-size:14px">›</span></div>
+    </div>
+
+    <p style="font-size:10px; color:var(--ink3); text-align:center; margin:16px 0 0">Версия 1.22 · всё работает офлайн</p>
+  </section>
+</template>
+
+<template id="tpl-test">
+  <section class="page" data-page="test">
+    <div class="hi">
+      <div class="k">Тест голоса</div>
+      <div class="t">Прочитайте вслух</div>
+    </div>
+
+    <div class="card">
+      <p class="sub" style="margin-bottom:6px">Фраза для проверки</p>
+      <p class="phrase">«Добрый день! Подтверждаю встречу в четверг в одиннадцать, пришлю макет заранее.»</p>
+    </div>
+
+    <div class="micwrap">
+      <div class="micbig" role="button" tabindex="0">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="9" y="2.6" width="6" height="11.4" rx="3"/><path d="M6 11a6 6 0 0 0 12 0M12 17.4v4M9 21.4h6"/></svg>
+      </div>
+      <span class="hint">нажмите и удерживайте</span>
+    </div>
+
+    <div class="card">
+      <h3>Получилось</h3>
+      <p class="sub" style="color:var(--ink2); font-size:10.5px; margin-bottom:9px">«Добрый день, подтверждаю встречу в четверг в одиннадцать, пришлю макет заранее»</p>
+      <div class="res">
+        <div class="m"><b>1,8 с</b><span>время</span></div>
+        <div class="m"><b>128</b><span>слов/мин</span></div>
+        <div class="m"><b>98%</b><span>точность</span></div>
+      </div>
+      <p class="foot-note"><span>клавиатурой — 21 секунда</span><span style="color:var(--ok)">быстрее в 11 раз</span></p>
+    </div>
+  </section>
+</template>
+
+<script>
+(function(){
+  var themeBtns = document.querySelectorAll('[data-theme-btn]');
+  for (var i = 0; i < themeBtns.length; i++) {
+    themeBtns[i].addEventListener('click', function(e){
+      var mode = e.currentTarget.getAttribute('data-theme-btn');
+      document.documentElement.setAttribute('data-theme', mode);
+      for (var k = 0; k < themeBtns.length; k++) {
+        themeBtns[k].setAttribute('aria-pressed', String(themeBtns[k].getAttribute('data-theme-btn') === mode));
+      }
+    });
+  }
+
+  var phones = document.querySelectorAll('.phone');
+  for (let p = 0; p < phones.length; p++) {
+    const phone = phones[p];
+    const body = phone.querySelector('.body');
+    const ids = ['tpl-help', 'tpl-settings', 'tpl-test'];
+    for (const id of ids) {
+      const tpl = document.getElementById(id);
+      if (tpl) body.appendChild(tpl.content.cloneNode(true));
+    }
+
+    phone.addEventListener('click', function(e){
+      const trigger = e.target.closest('[data-go]');
+      if (!trigger || !phone.contains(trigger)) return;
+      const target = trigger.getAttribute('data-go');
+      const pages = phone.querySelectorAll('.page');
+      for (const page of pages) {
+        page.classList.toggle('active', page.getAttribute('data-page') === target);
+      }
+      const btns = phone.querySelectorAll('.nav [data-go]');
+      for (const btn of btns) {
+        if (btn.getAttribute('data-go') === target) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+      }
+      body.scrollTop = 0;
+    });
+  }
+})();
+</script>
+</body>
+</html>

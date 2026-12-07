@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Голосовой ввод — офлайн-диктовка на GigaAM для Android</title>
+<meta name="description" content="Говорите — текст появляется в любом поле. Офлайн-диктовка на GigaAM: без аккаунта, сервера и интернета. Клавиатура, словарь терминов и 21 язык по желанию.">
+<meta name="theme-color" content="#05060b">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Голосовой ввод — говорите, текст уже здесь">
+<meta property="og:description" content="Офлайн-диктовка на GigaAM для Android. Голос остаётся в телефоне: без аккаунта, сервера и интернета.">
+<meta property="og:image" content="assets/aurora-og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta name="twitter:card" content="summary_large_image">
+<script>document.documentElement.classList.add('js');</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%237dd3fc'/%3E%3Cstop offset='.55' stop-color='%23a78bfa'/%3E%3Cstop offset='1' stop-color='%23f0a6ca'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='18' fill='%23090b13'/%3E%3Crect x='24' y='13' width='16' height='25' rx='8' fill='url(%23g)'/%3E%3Cpath d='M17 33a15 15 0 0 0 30 0M32 48v6' fill='none' stroke='url(%23g)' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="aurora.css">
+</head>
+<body>
+<a class="skip" href="#main">К содержанию</a>
+<div class="atmosphere" aria-hidden="true">
+  <span class="blob blob-a"></span>
+  <span class="blob blob-b"></span>
+  <span class="blob blob-c"></span>
+  <span class="grain"></span>
+</div>
+
+<header class="site-head">
+  <div class="shell head-inner">
+    <a class="brand" href="#top" aria-label="Голосовой ввод — на главную">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 4.2a2.8 2.8 0 0 1 2.8 2.8v4.9a2.8 2.8 0 0 1-5.6 0V7A2.8 2.8 0 0 1 12 4.2Z" /><path d="M6.4 11.4a5.6 5.6 0 0 0 11.2 0M12 17v3" /></svg>
+      </span>
+      <span class="brand-text">Голосовой ввод<small>GigaAM · офлайн</small></span>
+    </a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Открыть меню">
+      <span></span><span></span><span></span>
+    </button>
+    <nav class="site-nav" id="site-nav" aria-label="Основная навигация">
+      <a href="#demo">Демо</a>
+      <a href="#how">Как работает</a>
+      <a href="#keyboard">Клавиатура</a>
+      <a href="#models">Модели</a>
+      <a href="#install">Установка</a>
+      <a class="nav-cta" href="voice-input.apk" download="">Скачать APK</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero" id="top">
+    <div class="shell hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow rise"><span class="live-dot"></span>Android · GigaAM · версия 1.17</p>
+        <h1 class="rise d1">
+          <span class="line"><span>Говорите.</span></span>
+          <span class="line"><span class="grad">Текст уже здесь.</span></span>
+        </h1>
+        <p class="lede rise d2">Офлайн-диктовка для Android. Записывает, распознаёт и вставляет текст прямо в любое поле — без аккаунта, сервера и интернета.</p>
+        <div class="cta-row rise d3">
+          <a class="btn btn-primary" href="voice-input.apk" download="">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 20h16" /></svg>
+            <span>Скачать APK<small>308 МБ · Android 8.0+</small></span>
+          </a>
+          <a class="btn btn-ghost" href="#demo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.5a4 4 0 0 1 4 4v3.5a4 4 0 0 1-8 0V8.5a4 4 0 0 1 4-4Z" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></svg>
+            Попробовать макет
+          </a>
+        </div>
+        <ul class="trust rise d4">
+          <li><b>0 байт</b><span>аудио на сервер</span></li>
+          <li><b>Не нужен</b><span>аккаунт</span></li>
+          <li><b>21 язык</b><span>по желанию</span></li>
+        </ul>
+        <p class="micro-note rise d5">Интернет нужен только чтобы скачать дополнительную модель. Встроенная уже внутри.</p>
+      </div>
+
+      <div class="hero-visual rise d2" data-tilt="">
+        <div class="orb" aria-hidden="true"></div>
+        <div class="phone hero-phone" data-phone="">
+          <div class="phone-shell">
+            <div class="p-status"><span>11:24</span><span class="p-status-icons"><i></i><i></i><i></i></span></div>
+            <div class="p-notch" aria-hidden="true"></div>
+            <div class="p-app">
+              <div class="p-top">
+                <div class="p-title">Голосовой ввод</div>
+                <div class="p-tools"><span class="p-icon" aria-hidden="true">?</span><span class="p-icon" aria-hidden="true">⚙</span></div>
+              </div>
+              <div class="p-badge-row"><span class="p-badge">GigaAM v4 · офлайн</span><span class="p-copy">Скопировать</span></div>
+              <div class="p-tabs"><b>Диктовка</b><span>История</span><span>Словарь</span></div>
+              <div class="p-field">
+                <span class="p-stamp">РАСПОЗНАНО · 0,8 С · МОЖНО ПРАВИТЬ</span>
+                <p>Привет! Скинь, пожалуйста, финальный макет до обеда — хочу успеть вычитать перед встречей.</p>
+                <p class="p-dim">Docker-образ соберём после созвона.</p>
+              </div>
+              <div class="p-wave" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <div class="p-record"><span class="p-rec-dot"></span>Начать запись</div>
+              <div class="p-actions"><span>Очистить</span><span>Править</span><span>Скопировать</span></div>
+              <div class="p-foot"><span>Англ. названия <b>вкл.</b></span><span>·</span><span>GigaAM v4 · <b>рус/англ</b></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="float-chip chip-fast"><b>0,8 с</b><span>на фразу</span></div>
+        <div class="float-chip chip-local"><span class="live-dot"></span><b>локально</b></div>
+        <div class="float-chip chip-hz"><b>16 кГц</b><span>без пересчёта</span></div>
+      </div>
+    </div>
+    <div class="hero-bottom shell">
+      <span class="scroll-hint"><i></i>листайте</span>
+      <span class="hero-foot">Sideload APK · подпись включена · без рекламных SDK</span>
+    </div>
+  </section>
+
+  <div class="ticker" aria-hidden="true">
+    <div class="ticker-track">
+      <span>офлайн</span><span>16 кГц</span><span>Silero VAD</span><span>GigaAM v4</span><span>клавиатура-IME</span><span>21 язык</span><span>без аккаунта</span><span>ONNX Runtime</span>
+      <span>офлайн</span><span>16 кГц</span><span>Silero VAD</span><span>GigaAM v4</span><span>клавиатура-IME</span><span>21 язык</span><span>без аккаунта</span><span>ONNX Runtime</span>
+    </div>
+  </div>
+
+  <section class="section demo-section" id="demo">
+    <div class="shell">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Интерактивный макет</p>
+          <h2>Нажмите микрофон.<br><span class="grad-cool">Интерфейс оживёт.</span></h2>
+        </div>
+        <p class="section-sub">Фразы заготовлены, микрофон браузера не включается. В приложении вы говорите в микрофон телефона — здесь можно потрогать сам интерфейс.</p>
+      </div>
+
+      <div class="demo-grid">
+        <div class="demo-stage">
+          <div class="phone demo-phone" data-demo-phone="" data-phone="">
+            <div class="phone-shell">
+              <div class="p-status"><span>11:24</span><span class="p-status-icons"><i></i><i></i><i></i></span></div>
+              <div class="p-notch" aria-hidden="true"></div>
+              <div class="p-app">
+                <div class="p-top">
+                  <div class="p-title">Голосовой ввод</div>
+                  <div class="p-tools">
+                    <button class="p-icon p-icon-btn" type="button" data-phone-theme="" aria-label="Переключить тему макета" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" /><path class="half" d="M12 4a8 8 0 0 1 0 16Z" /></svg></button>
+                    <span class="p-icon" aria-hidden="true">⚙</span>
+                  </div>
+                </div>
+                <div class="p-badge-row"><span class="p-badge" data-demo-model="">GigaAM v4 · офлайн</span><button class="p-copy p-copy-btn" type="button" data-demo-copy="">Скопировать</button></div>
+                <div class="p-tabs" role="tablist" aria-label="Разделы макета">
+                  <button type="button" role="tab" id="tab-dictation" aria-controls="panel-dictation" aria-selected="true" data-demo-tab="dictation"><b>Диктовка</b></button>
+                  <button type="button" role="tab" id="tab-history" aria-controls="panel-history" aria-selected="false" data-demo-tab="history"><b>История</b></button>
+                  <button type="button" role="tab" id="tab-dictionary" aria-controls="panel-dictionary" aria-selected="false" data-demo-tab="dictionary"><b>Словарь</b></button>
+                </div>
+
+                <div class="p-panel" role="tabpanel" id="panel-dictation" aria-labelledby="tab-dictation" data-demo-panel="dictation">
+                  <div class="p-field p-field-demo">
+                    <span class="p-stamp" data-demo-stamp="">РАСПОЗНАНО · 0,8 С · МОЖНО ПРАВИТЬ</span>
+                    <div class="p-text" contenteditable="true" spellcheck="false" data-demo-text="" aria-live="polite">Привет! Скинь, пожалуйста, финальный макет до обеда — хочу успеть вычитать перед встречей.</div>
+                  </div>
+                  <div class="p-wave p-wave-live" data-demo-wave="" aria-hidden="true"></div>
+                  <div class="p-record p-record-btn" role="button" tabindex="0" data-demo-record="" aria-pressed="false">
+                    <span class="p-rec-dot"></span><span data-demo-record-label="">Начать запись</span><span class="p-rec-time" data-demo-time="" hidden>0:00</span>
+                  </div>
+                  <div class="p-state" data-demo-state=""><span class="dot"></span><span data-demo-status="">Готово · можно править</span></div>
+                  <div class="p-actions"><button type="button" data-demo-clear="">Очистить</button><span>Править</span><button type="button" data-demo-copy="">Скопировать</button></div>
+                  <div class="p-foot"><span>Англ. названия <b>вкл.</b></span><span>·</span><span>GigaAM v4 · <b>рус/англ</b></span></div>
+                </div>
+
+                <div class="p-panel" role="tabpanel" id="panel-history" aria-labelledby="tab-history" data-demo-panel="history" hidden>
+                  <div class="p-history-head"><b>Последние диктовки</b><button type="button" data-demo-history-clear="">Очистить</button></div>
+                  <div class="p-history" data-demo-history="">
+                    <div class="p-empty">Пока пусто. Надиктуйте что-нибудь — расшифровки появятся здесь.</div>
+                  </div>
+                  <div class="p-foot"><span>Хранится <b>только на телефоне</b></span><span>·</span><span>можно отключить</span></div>
+                </div>
+
+                <div class="p-panel" role="tabpanel" id="panel-dictionary" aria-labelledby="tab-dictionary" data-demo-panel="dictionary" hidden>
+                  <p class="p-dict-note">Термины, которые модель не должна ломать.</p>
+                  <div class="p-dict-list">
+                    <span>докер <b>Docker</b></span><span>ги тхаб <b>GitHub</b></span><span>пол реквест <b>pull request</b></span><span>телеграм <b>Telegram</b></span><span>апи <b>API</b></span>
+                  </div>
+                  <p class="p-dict-note p-dim">Свои слова добавляются в настройках — вместе с тем, как они звучат.</p>
+                  <div class="p-foot"><span>Встроенный словарь <b>+ ваш</b></span><span>·</span><span>офлайн</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="demo-side">
+          <div class="panel">
+            <p class="panel-label">Выберите фразу</p>
+            <div class="phrase-list" role="group" aria-label="Примеры фраз">
+              <button class="phrase is-active" type="button" data-phrase="0" aria-pressed="true"><span>01</span>Рабочее сообщение</button>
+              <button class="phrase" type="button" data-phrase="1" aria-pressed="false"><span>02</span>Термины и англицизмы</button>
+              <button class="phrase" type="button" data-phrase="2" aria-pressed="false"><span>03</span>Обычная речь</button>
+            </div>
+            <div class="phrase-preview" data-phrase-preview="">«Привет! Скинь, пожалуйста, финальный макет до обеда — хочу успеть вычитать перед встречей.»</div>
+          </div>
+          <div class="panel">
+            <p class="panel-label">Что попробовать</p>
+            <ul class="check-list">
+              <li>Нажмите микрофон и дождитесь текста.</li>
+              <li>Переключите «Историю» — фраза сохранится.</li>
+              <li>Откройте «Словарь» и посмотрите термины.</li>
+              <li>Нажмите ☾ — макет переключится в светлую тему.</li>
+            </ul>
+          </div>
+          <div class="panel panel-soft">
+            <p class="panel-label">Честно о демо</p>
+            <p class="small">Здесь нет распознавания речи: текст подставляется из примера. Приложение считает звук на телефоне через GigaAM и ONNX Runtime.</p>
+          </div>
+          <p class="demo-toast" data-demo-toast="" role="status" aria-live="polite"></p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="how">
+    <div class="shell">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Под капотом</p>
+          <h2>Пять шагов,<br>которых вы не замечаете.</h2>
+        </div>
+        <p class="section-sub">Никакого сервера: «бэкенд» — это ONNX Runtime и модель в памяти телефона. Звук превращается в текст целиком на устройстве.</p>
+      </div>
+
+      <div class="chain" aria-hidden="true">
+        <span>16 кГц</span><i></i><span>Silero VAD</span><i></i><span>GigaAM</span><i></i><span>Оформление</span><i></i><span>Вставка</span>
+      </div>
+
+      <ol class="steps">
+        <li class="step reveal">
+          <span class="step-num">01</span>
+          <div class="step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3Z" /><path d="M6 11a6 6 0 0 0 12 0M12 17v3" /></svg>
+          </div>
+          <h3>Запись сразу в 16 кГц</h3>
+          <p>Без 48 кГц и фильтра-дециматора. Меньше мест, где звук может испортиться на конкретном телефоне.</p>
+        </li>
+        <li class="step reveal">
+          <span class="step-num">02</span>
+          <div class="step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M3 12h3l2.5-6 3 12 2.5-8 2 4h5" /></svg>
+          </div>
+          <h3>VAD находит речь</h3>
+          <p>Silero VAD ищет участки речи по паузам. Тишина не отправляется в модель — распознавание идёт быстрее.</p>
+        </li>
+        <li class="step reveal">
+          <span class="step-num">03</span>
+          <div class="step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M8 9h8M8 12h5M8 15h7" /></svg>
+          </div>
+          <h3>GigaAM считает текст</h3>
+          <p>Модель через sherpa-onnx и ONNX Runtime работает на CPU телефона, сегмент за сегментом.</p>
+        </li>
+        <li class="step reveal">
+          <span class="step-num">04</span>
+          <div class="step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4 17 9 7l4 7 2-3 5 6" /><path d="M4 20h16" /></svg>
+          </div>
+          <h3>Текст оформляется</h3>
+          <p>Пунктуация, заглавные, пробелы. Английские названия — Docker, GitHub, pull request — исправляются сами.</p>
+        </li>
+        <li class="step reveal">
+          <span class="step-num">05</span>
+          <div class="step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 4v10m0 0 3.5-3.5M12 14l-3.5-3.5" /><path d="M5 16v3h14v-3" /></svg>
+          </div>
+          <h3>Вставка в любое поле</h3>
+          <p>В приложении — в поле результата, в клавиатуре — прямо в чужое поле ввода, где стоит курсор.</p>
+        </li>
+      </ol>
+
+      <div class="tech-notes reveal">
+        <div><span>Размер встроенной модели</span><b>≈ 240 МБ</b><p>Лежит в APK, не скачивается при первом запуске.</p></div>
+        <div><span>Языки</span><b>ru + en</b><p>Английские термины внутри русской речи.</p></div>
+        <div><span>Сеть</span><b>не нужна</b><p>Только для загрузки мультиязычной модели.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section privacy" id="privacy">
+    <div class="shell privacy-grid">
+      <div class="privacy-copy reveal">
+        <p class="eyebrow">Приватность по устройству</p>
+        <h2>Ваш голос<br>остаётся <span class="grad-warm">в телефоне.</span></h2>
+        <p class="lede">Аудио не отправляется на сервер — потому что сервера нет. Модель живёт в памяти телефона, микрофон работает только на время записи.</p>
+        <ul class="privacy-list">
+          <li><span>01</span><div><b>Без аккаунта</b><p>Нечего регистрировать и некому передавать почту.</p></div></li>
+          <li><span>02</span><div><b>Без облака</b><p>Распознавание целиком на устройстве: ONNX Runtime на CPU.</p></div></li>
+          <li><span>03</span><div><b>Сеть — по желанию</b><p>Только если вы сами скачиваете мультиязычную модель.</p></div></li>
+        </ul>
+      </div>
+      <div class="privacy-visual reveal">
+        <div class="zero-card">
+          <span class="zero-label">УХОДИТ НА СЕРВЕР</span>
+          <strong><span class="zero-num">0</span><span class="zero-unit">байт</span></strong>
+          <div class="zero-line"><i></i><span>аудио</span></div>
+          <div class="zero-line"><i></i><span>текст</span></div>
+          <div class="zero-line"><i></i><span>аккаунт</span></div>
+          <p>Здесь могла быть схема облака.<br>Но её нет.</p>
+        </div>
+        <div class="local-ring" aria-hidden="true"><span>локально</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="keyboard">
+    <div class="shell">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Клавиатура-IME</p>
+          <h2>Микрофон<br>в любом чате.</h2>
+        </div>
+        <p class="section-sub">Включите «Голосовой ввод (GigaAM)» как клавиатуру — и говорите в Telegram, заметках и почте. Текст появляется в том поле, где стоит курсор.</p>
+      </div>
+
+      <div class="kb-grid">
+        <div class="chat-stage reveal">
+          <div class="phone chat-phone" data-phone="">
+            <div class="phone-shell">
+              <div class="p-status"><span>11:26</span><span class="p-status-icons"><i></i><i></i><i></i></span></div>
+              <div class="p-notch" aria-hidden="true"></div>
+              <div class="chat-screen">
+                <div class="chat-head"><span class="avatar"></span><span>Telegram · чат</span><span class="chat-online">онлайн</span></div>
+                <div class="chat-body" data-chat-body="">
+                  <div class="bubble in">Скинешь финальный макет?</div>
+                  <div class="bubble out">Сейчас надиктую…</div>
+                  <div class="bubble in">Ок, жду</div>
+                </div>
+                <div class="chat-input-row"><span class="chat-input" data-chat-input="">Нажмите микрофон ниже…</span><button class="chat-send" type="button" data-chat-send="" aria-label="Отправить сообщение">➤</button></div>
+                <div class="keyboard" aria-label="Макет голосовой клавиатуры">
+                  <div class="kb-top">
+                    <button class="kb-key" type="button" data-kb-layout="" aria-label="Вернуться к обычной клавиатуре">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2.5" /><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10" /></svg>
+                    </button>
+                    <button class="kb-record" type="button" data-kb-record="" aria-pressed="false">
+                      <span class="p-rec-dot"></span><span data-kb-label="">Начать запись</span>
+                    </button>
+                    <button class="kb-key" type="button" data-kb-delete="" aria-label="Удалить слово">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6H9l-6 6 6 6h11z" /><path d="M13 10l4 4M17 10l-4 4" /></svg>
+                    </button>
+                  </div>
+                  <div class="p-wave kb-wave" data-kb-wave="" aria-hidden="true"></div>
+                  <div class="kb-last"><span>Последняя вставка</span><b data-kb-last="">Привет! Скинь, пожалуйста, финальный макет до обеда.</b></div>
+                  <div class="kb-foot">Английские названия вкл. · GigaAM v4 · рус/англ</div>
+                  <div class="kb-sys" aria-hidden="true"><span>◁</span><span>○</span><span>▢</span></div>
+                </div>
+              </div>
+              <div class="chat-toast" data-kb-toast="" role="status" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="kb-side">
+          <article class="feature reveal">
+            <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M7 9h.01M11 9h.01M15 9h.01M7 13h10" /></svg></span>
+            <div><h3>Три кнопки, ничего лишнего</h3><p>Слева — вернуться в Gboard, в центре — запись, справа — удалить слово.</p></div>
+          </article>
+          <article class="feature reveal">
+            <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V7a3 3 0 0 1 3-3Z" /><path d="M6 11a6 6 0 0 0 12 0M12 17v3" /></svg></span>
+            <div><h3>Прямо в поле</h3><p>Текст вставляется туда, где стоит курсор, — без копирования и переключения приложений.</p></div>
+          </article>
+          <article class="feature reveal">
+            <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13" /></svg></span>
+            <div><h3>Последняя вставка</h3><p>Под волнами видно, что вставилось. Если поле не приняло текст — скопируйте вручную.</p></div>
+          </article>
+          <div class="panel panel-soft reveal">
+            <p class="panel-label">Как включить</p>
+            <ol class="mini-steps">
+              <li>Настройки → Языки и ввод → Экранная клавиатура.</li>
+              <li>Включите «Голосовой ввод (GigaAM)».</li>
+              <li>Выберите её в любом поле ввода.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="accuracy">
+    <div class="shell">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Оформление и словарь</p>
+          <h2>Докер становится<br><span class="grad-cool">Docker.</span></h2>
+        </div>
+        <div class="section-sub">
+          <p>Пунктуация, заглавные и пробелы — сами. Английские названия не приходится переписывать вручную.</p>
+          <button class="switch-line" type="button" data-correct-toggle="" aria-pressed="true">
+            <span class="switch"><i></i></span><span data-correct-label="">Оформление включено</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="ex-grid" data-correct-root="">
+        <article class="ex-card reveal">
+          <span class="ex-tag">Термины</span>
+          <p class="ex-raw" data-raw="запушил фикс в докер и создал пол реквест в ги тхаб">запушил фикс в докер и создал пол реквест в ги тхаб</p>
+          <p class="ex-fixed" data-fixed="Запушил фикс в Docker и создал pull request в GitHub.">Запушил фикс в Docker и создал pull request в GitHub.</p>
+        </article>
+        <article class="ex-card reveal">
+          <span class="ex-tag">Пунктуация</span>
+          <p class="ex-raw" data-raw="привет как дела что нового">привет как дела что нового</p>
+          <p class="ex-fixed" data-fixed="Привет, как дела? Что нового?">Привет, как дела? Что нового?</p>
+        </article>
+        <article class="ex-card reveal">
+          <span class="ex-tag">Заглавные</span>
+          <p class="ex-raw" data-raw="скинь макет до обеда спасибо">скинь макет до обеда спасибо</p>
+          <p class="ex-fixed" data-fixed="Скинь макет до обеда. Спасибо!">Скинь макет до обеда. Спасибо!</p>
+        </article>
+      </div>
+
+      <div class="dict-strip reveal">
+        <div class="dict-head"><span class="panel-label">Встроенный словарь</span><p>Учится вашим словам: в настройках можно добавить термин и то, как он звучит.</p></div>
+        <div class="dict-chips" aria-label="Примеры терминов">
+          <span>докер <b>Docker</b></span><span>ги тхаб <b>GitHub</b></span><span>пол реквест <b>pull request</b></span><span>телеграм <b>Telegram</b></span><span>апи <b>API</b></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="models">
+    <div class="shell">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Модели</p>
+          <h2>Одна внутри.<br>Двадцать одна — по желанию.</h2>
+        </div>
+        <p class="section-sub">Встроенная модель уже в APK. Дополнительную можно скачать в настройках — в фоне, с процентом и докачкой после обрыва.</p>
+      </div>
+
+      <div class="models">
+        <article class="model-card model-main reveal">
+          <div class="model-top"><span class="model-badge">уже внутри</span><span class="model-size">240 МБ</span></div>
+          <h3>Русский + английский</h3>
+          <p class="model-name">GigaAM v4 · MIT</p>
+          <p>Основная модель для диктовки по-русски. Понимает английские термины внутри фразы и не требует загрузки при первом запуске.</p>
+          <div class="model-langs"><span>ru</span><span>en</span></div>
+          <div class="model-bar"><i style="width:28%"></i><span>встроена в APK</span></div>
+        </article>
+        <article class="model-card reveal">
+          <div class="model-top"><span class="model-badge model-badge-ghost">скачивается</span><span class="model-size">756 МБ</span></div>
+          <h3>Мультиязычная</h3>
+          <p class="model-name">GigaAM Multilingual v2 · MIT</p>
+          <p>Для поездок и переписки не только по-русски. 21 язык, но по-русски слабее встроенной и загружается дольше.</p>
+          <div class="model-langs model-langs-many"><span>ru</span><span>en</span><span>kk</span><span>ky</span><span>uz</span><span>be</span><span>fr</span><span>es</span><span>de</span><span>it</span><span>nl</span><span>pl</span><span>pt</span><span>+8</span></div>
+          <div class="model-bar"><i style="width:72%"></i><span>21 язык · докачка</span></div>
+        </article>
+      </div>
+      <p class="models-note reveal">Скачивание показывает причину сбоя — HTTP-код, таймаут или отсутствие сети — и кнопку «Повторить». Повторное нажатие продолжает с места, где остановилось.</p>
+    </div>
+  </section>
+
+  <section class="section" id="diagnostics">
+    <div class="shell diag-grid">
+      <div class="diag-copy reveal">
+        <p class="eyebrow">Диагностика</p>
+        <h2>Если микрофон молчит,<br>приложение говорит почему.</h2>
+        <p class="lede">Настройки → Диагностика → «Проверить микрофон (3 секунды)». Показывает пик и средний уровень записи в дБ, выбранную модель и то, что именно распозналось.</p>
+        <div class="diag-facts">
+          <div><b>−45…−25 дБ</b><span>нормальный средний уровень речи</span></div>
+          <div><b>около −90 дБ</b><span>пик — микрофон молчит</span></div>
+          <div><b>ниже −60 дБ</b><span>пик — звук не пишется</span></div>
+        </div>
+        <p class="small muted">Если уровень нормальный, а текста нет — проверьте выбранную модель. Если поле не приняло текст — скопируйте его вручную.</p>
+      </div>
+      <div class="diag-card reveal" data-diag="">
+        <div class="diag-head"><span>Диагностика</span><span class="diag-version">1.17</span></div>
+        <div class="diag-meter" aria-hidden="true">
+          <div class="diag-scale"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="diag-level" data-diag-level=""></div>
+        </div>
+        <div class="diag-readout"><span>уровень записи</span><b data-diag-db="">— дБ</b></div>
+        <button class="diag-btn" type="button" data-diag-run=""><span class="live-dot"></span>Проверить микрофон (3 секунды)</button>
+        <div class="diag-result" data-diag-result="" hidden>
+          <div><span>Пик</span><b>−12 дБ</b></div>
+          <div><span>Средний</span><b>−32 дБ</b></div>
+          <div><span>Модель</span><b>GigaAM v4</b></div>
+          <p>«Привет, это тест голосового ввода.»</p>
+        </div>
+        <p class="diag-note">Демонстрация интерфейса. В приложении тест длится 3 секунды и использует настоящий микрофон.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section install" id="install">
+    <div class="shell">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">Установка</p>
+          <h2>Четыре шага<br>до первой диктовки.</h2>
+        </div>
+        <p class="section-sub">APK ставится напрямую, без магазина. Разрешение на микрофон нужно один раз.</p>
+      </div>
+
+      <div class="install-grid">
+        <ol class="install-steps">
+          <li class="reveal"><span>01</span><div><h3>Скачайте APK</h3><p>На телефон. Файл подписан; при обновлении настройки сохраняются.</p></div></li>
+          <li class="reveal"><span>02</span><div><h3>Установите и разрешите микрофон</h3><p>Откройте приложение и нажмите «Начать запись» — Android спросит доступ.</p></div></li>
+          <li class="reveal"><span>03</span><div><h3>Включите клавиатуру</h3><p>Настройки → Языки и ввод → Экранная клавиатура → «Голосовой ввод (GigaAM)».</p></div></li>
+          <li class="reveal"><span>04</span><div><h3>Выберите её в чате</h3><p>Нажмите на поле сообщения. Если клавиатура не сменилась — кнопка смены клавиатуры на нижней панели.</p></div></li>
+        </ol>
+
+        <aside class="download-card reveal">
+          <div class="dl-orb" aria-hidden="true"></div>
+          <p class="panel-label">Актуальная сборка</p>
+          <h3>Голосовой ввод <span>1.17</span></h3>
+          <dl class="dl-spec">
+            <div><dt>Платформа</dt><dd>Android 8.0+</dd></div>
+            <div><dt>Архитектура</dt><dd>arm64</dd></div>
+            <div><dt>Размер</dt><dd>308 МБ</dd></div>
+            <div><dt>Модель</dt><dd>GigaAM v4 · внутри</dd></div>
+          </dl>
+          <a class="btn btn-primary btn-wide" href="voice-input.apk" download="">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 20h16" /></svg>
+            <span>Скачать APK<small>прямая ссылка, без магазина</small></span>
+          </a>
+          <a class="dl-alt" href="voice-input-universal.apk" download="">Запасной universal APK <span>— если arm64 не подошёл</span></a>
+          <p class="dl-fine">Устанавливая APK, вы разрешаете установку из этого источника. Приложение не просит аккаунт и не содержит рекламных SDK.</p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <section class="section faq" id="faq">
+    <div class="shell faq-grid">
+      <div class="faq-copy reveal">
+        <p class="eyebrow">Вопросы</p>
+        <h2>Коротко<br>о главном.</h2>
+        <p class="small muted">Не нашли ответ? Откройте «?» в приложении — там инструкция с учётом вашей модели телефона.</p>
+      </div>
+      <div class="faq-list">
+        <details class="reveal">
+          <summary>Это правда работает без интернета?</summary>
+          <p>Да. Встроенная модель GigaAM лежит в APK и считается на телефоне. Сеть нужна только для скачивания дополнительной мультиязычной модели.</p>
+        </details>
+        <details class="reveal">
+          <summary>Куда уходит аудио?</summary>
+          <p>Никуда. Сервера нет, аккаунта нет, аудио не покидает устройство. Микрофон используется только во время записи.</p>
+        </details>
+        <details class="reveal">
+          <summary>Почему мультиязычная модель скачивается отдельно?</summary>
+          <p>Она весит 756 МБ и нужна не всем. Встроенная модель точнее в русском; мультиязычная — для 21 языка, но по-русски слабее и грузится дольше.</p>
+        </details>
+        <details class="reveal">
+          <summary>Что делать, если текст не появился в чужом поле?</summary>
+          <p>Посмотрите «Последнюю вставку» под волнами на клавиатуре. Если поле не приняло текст, нажмите «Скопировать» и вставьте вручную.</p>
+        </details>
+        <details class="reveal">
+          <summary>Какие телефоны поддерживаются?</summary>
+          <p>Android 8.0 и выше, arm64. Для остальных случаев есть universal APK. Приложение не требует Google Play.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section class="final-cta">
+    <div class="shell">
+      <div class="final-card reveal">
+        <div class="final-glow" aria-hidden="true"></div>
+        <p class="eyebrow">Хватит печатать</p>
+        <h2>Скажите вслух.<br><span class="grad">Остальное —<br>на телефоне.</span></h2>
+        <p>Офлайн-диктовка на GigaAM. Без аккаунта, сервера и интернета.</p>
+        <div class="cta-row center">
+          <a class="btn btn-primary" href="voice-input.apk" download="">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 20h16" /></svg>
+            <span>Скачать APK<small>308 МБ · версия 1.17</small></span>
+          </a>
+          <a class="btn btn-ghost" href="#demo">Ещё раз демо</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="shell foot-grid">
+    <div class="foot-brand">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4.2a2.8 2.8 0 0 1 2.8 2.8v4.9a2.8 2.8 0 0 1-5.6 0V7A2.8 2.8 0 0 1 12 4.2Z" /><path d="M6.4 11.4a5.6 5.6 0 0 0 11.2 0M12 17v3" /></svg></span>
+      <p><b>Голосовой ввод</b><br><span>Локальная диктовка для Android.</span></p>
+    </div>
+    <div class="foot-col"><b>Приложение</b><a href="#how">Как работает</a><a href="#keyboard">Клавиатура</a><a href="#models">Модели</a></div>
+    <div class="foot-col"><b>Начать</b><a href="#install">Установка</a><a href="#faq">Вопросы</a><a href="voice-input.apk" download="">Скачать APK</a></div>
+    <div class="foot-col"><b>Технологии</b><span>GigaAM · MIT</span><span>sherpa-onnx · Apache 2.0</span><span>Silero VAD · MIT</span></div>
+  </div>
+  <div class="shell foot-bottom">
+    <span>© 2026 Голосовой ввод</span>
+    <span>Сделано локально. Работает локально.</span>
+  </div>
+</footer>
+
+<script src="aurora.js"></script>
+</body>
+</html>

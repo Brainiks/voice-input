@@ -1,0 +1,15 @@
+[
+  {"type": "click", "selector": "[data-help-open]"},
+  {"type": "assert", "selector": "#help-title", "property": "text", "equals": "Как пользоваться"},
+  {"type": "assert", "selector": "[data-help-modal]", "property": "class", "equals": "help-backdrop"},
+  {"type": "click", "selector": "[data-help-close]"},
+  {"type": "click", "selector": "[data-copy]"},
+  {"type": "assert", "selector": "[data-copy-label]", "property": "text", "equals": "Скопировано"},
+  {"type": "click", "selector": "[data-toggle-last]"},
+  {"type": "assert", "selector": "[data-toggle-last]", "property": "aria-checked", "equals": "true"},
+  {"type": "click", "selector": "[data-set-rec='caps']"},
+  {"type": "click", "selector": "[data-set-viz='bars']"},
+  {"type": "click", "selector": "[data-set-viz='waves']"},
+  {"type": "click", "selector": "[data-set-theme='light']"},
+  {"type": "click", "selector": "[data-set-theme='dark']"}
+]

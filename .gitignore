@@ -1,0 +1,43 @@
+# Gradle / Kotlin
+.gradle/
+.kotlin/
+build/
+*/build/
+**/build/
+
+# IDE
+.idea/
+*.iml
+
+# Local config and secrets
+local.properties
+*.keystore
+*.jks
+keystore.properties
+sign_apk.bat
+
+# Build artifacts
+*.apk
+*.aab
+*.ap_
+*.dex
+dist/
+build_err.txt
+
+# Tooling and caches
+toolchain/
+.multitool/
+.gigatool/
+.trash/
+.office-verify/
+Incoming/
+
+# ONNX models (downloadable at runtime, exceed GitHub's 100 MB blob limit)
+*.onnx
+
+# Binary assets (screenshots, audio)
+*.png
+*.jpg
+*.jpeg
+*.wav
+*.mp3

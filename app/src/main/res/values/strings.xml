@@ -1,0 +1,8 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Голосовой ввод</string>
+    <string name="ime_name">Голосовой ввод (GigaAM)</string>
+    <string name="a11y_name">Кнопка у поля ввода</string>
+    <string name="tile_name">Голосовой ввод</string>
+    <string name="a11y_desc">Показывает маленькую кнопку микрофона рядом с полем ввода в других приложениях и вставляет распознанный текст. Без этого разрешения кнопка появиться не может.</string>
+</resources>
