@@ -97,6 +97,7 @@ object AsrEngine {
                 return ready
             }
             android.util.Log.w("AsrEngine", "assets failed: ${fromApk.exceptionOrNull()?.message}")
+            AppLog.log(context, "asr", "Встроенная модель из APK не загрузилась", fromApk.exceptionOrNull())
         }
         val dir = if (spec.builtIn) {
             ModelStore.ensure(context).absolutePath

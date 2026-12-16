@@ -33,7 +33,7 @@ class DictationIme : InputMethodService() {
 
     private lateinit var capsule: UI.RecordCapsule
     private lateinit var bars: UI.Bars
-    private lateinit var status: TextView
+    private lateinit var status: GradientStatusText
     private lateinit var t: UI.Th
     private var themeDark = true
 
@@ -72,8 +72,10 @@ class DictationIme : InputMethodService() {
             marginStart = dp(8); marginEnd = dp(8)
         })
 
-        top.addView(UI.iconBtn(this, "⌫", t, "Удалить слово") { deleteLastWord() },
-            LinearLayout.LayoutParams(dp(48), dp(48)))
+        top.addView(
+            HoldDeleteButton(this, t, onTap = { deleteLastWord() }, onHold = { clearAllText() }, holdMs = 1000L),
+            LinearLayout.LayoutParams(dp(48), dp(48)),
+        )
         root.addView(top)
 
         bars = UI.Bars(this, 30, t).apply {
@@ -84,11 +86,11 @@ class DictationIme : InputMethodService() {
             topMargin = dp(10)
         })
 
-        status = UI.text(this, "Нажмите «Начать запись» и говорите", 10.5f, t.ink3).apply {
-            gravity = Gravity.CENTER
+        status = GradientStatusText(this, t).apply {
+            text = "Нажмите «Начать запись» и говорите"
         }
         root.addView(status, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(5)
+            topMargin = dp(7)
         })
 
         // нижний ряд — системные кнопки Android рисуются там сами
@@ -279,6 +281,23 @@ class DictationIme : InputMethodService() {
         while (i > 0 && !before[i - 1].isWhitespace()) i--
         val n = before.length - i
         if (n > 0) ic.deleteSurroundingText(n, 0)
+    }
+
+    private fun clearAllText() {
+        val ic = currentInputConnection ?: return
+        val before = ic.getTextBeforeCursor(200_000, 0)?.length ?: 0
+        val after = ic.getTextAfterCursor(200_000, 0)?.length ?: 0
+        if (before + after > 0) {
+            ic.deleteSurroundingText(before, after)
+            ic.finishComposingText()
+            status.text = "Поле очищено"
+            ui.postDelayed({
+                if (status.text == "Поле очищено") status.text = "Нажмите «Начать запись» и говорите"
+            }, 1200)
+        } else if (before == 0) {
+            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
+            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
+        }
     }
 
     private fun switchKeyboard() {

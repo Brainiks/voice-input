@@ -1,4 +1,4 @@
-package ru.local.dictation
+﻿package ru.local.dictation
 
 import android.Manifest
 import android.content.ClipData
@@ -10,12 +10,12 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
-import android.os.Environment
-import java.io.File
 import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
@@ -23,20 +23,30 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.InputMethodManager
-import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
+
+internal fun modelShortName(c: android.content.Context): String =
+    if (ModelCatalog.selected(c).builtIn) "GigaAM v4" else "GigaAM Multilingual v2"
+
+internal fun circleDrawable(color: Int): GradientDrawable = GradientDrawable().apply {
+    shape = GradientDrawable.OVAL
+    setColor(color)
+}
 
 class MainActivity : AppCompatActivity() {
 
@@ -45,19 +55,35 @@ class MainActivity : AppCompatActivity() {
     }
 
     private lateinit var t: UI.Th
-    private lateinit var backdrop: FrameLayout
+    private lateinit var shell: FrameLayout
     private lateinit var glassRoot: FrameLayout
     private lateinit var onboarding: Onboarding
     private lateinit var nav: BottomNav
-    private val panels = LinkedHashMap<BottomNav.Section, View>()
-    private var section = BottomNav.Section.HOME
+    private val panels = LinkedHashMap<String, View>()
+    private var viewKey = "home"
+    private var activeTab = BottomNav.Section.HOME
 
     private lateinit var homeBox: LinearLayout
     private lateinit var out: EditText
     private lateinit var bars: UI.Bars
-    private lateinit var capsule: UI.RecordCapsule
+    private lateinit var orb: UI.RecordOrb
     private lateinit var status: TextView
     private lateinit var metrics: TextView
+    private lateinit var metricsWrap: View
+    private lateinit var timer: TextView
+    private lateinit var recHint: TextView
+    private lateinit var modelChipDict: TextView
+
+    private lateinit var histList: LinearLayout
+    private lateinit var histEmpty: View
+    private lateinit var histFoot: TextView
+    private lateinit var histSearch: EditText
+    private lateinit var histClear: TextView
+    private var historyQuery = ""
+
+    private var sheet: View? = null
+    private var updatePrompt: UpdatePrompt? = null
+    private var autoUpdateChecked = false
 
     private val ui = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -65,7 +91,7 @@ class MainActivity : AppCompatActivity() {
     private var busy = false
     private var recStart = 0L
 
-    private fun dp(v: Int): Int = UI.dp(this, v)
+    private fun dp(v: Number): Int = UI.dp(this, v)
 
     private fun statusBarHeight(): Int {
         val id = resources.getIdentifier("status_bar_height", "dimen", "android")
@@ -76,6 +102,8 @@ class MainActivity : AppCompatActivity() {
         val id = resources.getIdentifier("navigation_bar_height", "dimen", "android")
         return if (id > 0) resources.getDimensionPixelSize(id) else 0
     }
+
+    private fun navReserve(): Int = dp(104) + navBarHeight()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,83 +116,92 @@ class MainActivity : AppCompatActivity() {
         buildUi()
         if (KeepAliveService.enabled(this)) runCatching { KeepAliveService.start(this) }
         warmUp()
-        show(tabFromIntent(intent))
+        applyIntent(intent)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 41) onboarding.onPermissionResult()
-    }
-    override fun onNewIntent(intent: Intent?) {
-        super.onNewIntent(intent)
-        if (intent != null) show(tabFromIntent(intent))
+        if (viewKey == "home") fillHome()
     }
 
-    private fun tabFromIntent(intent: Intent?): BottomNav.Section {
-        val name = intent?.getStringExtra(EXTRA_TAB) ?: return section
-        return runCatching { BottomNav.Section.valueOf(name) }.getOrDefault(section)
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        if (intent != null) applyIntent(intent)
+    }
+
+    private fun applyIntent(intent: Intent?) {
+        val name = intent?.getStringExtra(EXTRA_TAB)
+        val target = when (name) {
+            "TEST", "DICT" -> BottomNav.Section.DICT
+            "HISTORY" -> BottomNav.Section.HISTORY
+            "HOME", "HELP" -> BottomNav.Section.HOME
+            else -> runCatching { BottomNav.Section.valueOf(name ?: "") }.getOrNull() ?: activeTab
+        }
+        if (target == BottomNav.Section.SETTINGS) return
+        activeTab = target
+        showView(keyFor(target))
+        nav.setActive(target, false)
+    }
+
+    private fun keyFor(section: BottomNav.Section): String = when (section) {
+        BottomNav.Section.DICT -> "dict"
+        BottomNav.Section.HISTORY -> "history"
+        else -> "home"
     }
 
     // ---------------- каркас ----------------
     private fun buildUi() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), statusBarHeight() + dp(6), dp(16), 0)
-            clipChildren = false
-            clipToPadding = false
-        }
+        val host = FrameLayout(this)
 
-        backdrop = FrameLayout(this)
-        root.addView(backdrop, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        val home = page()
+        val homeScroll = page()
         homeBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, navReserve())
+            setPadding(dp(16), statusBarHeight() + dp(8), dp(16), navReserve())
         }
-        home.addView(homeBox, FrameLayout.LayoutParams(
+        homeScroll.addView(homeBox, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
         ))
-        panels[BottomNav.Section.HOME] = home
-        onboarding = buildOnboarding()
+        panels["home"] = homeScroll
+        panels["dict"] = buildDictPage()
+        panels["history"] = buildHistoryPage()
 
-        val help = page()
-        help.addView(buildHelp(), FrameLayout.LayoutParams(
+        val helpScroll = page()
+        helpScroll.setPadding(0, statusBarHeight() + dp(4), 0, 0)
+        helpScroll.addView(HelpScreen.build(this, t), FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
         ))
-        panels[BottomNav.Section.HELP] = help
+        panels["help"] = helpScroll
 
-        panels[BottomNav.Section.TEST] = buildTestPanel()
-
-        panels.forEach { (_, v) ->
-            v.visibility = View.GONE
-            backdrop.addView(v, FrameLayout.LayoutParams(
+        panels.forEach { (key, v) ->
+            v.visibility = if (key == viewKey) View.VISIBLE else View.GONE
+            host.addView(v, FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
             ))
         }
 
-        glassRoot = UI.root(this, root)
-        nav = BottomNav(this, t, section, { glassRoot }) { picked -> show(picked) }
-        val shell = FrameLayout(this)
+        glassRoot = UI.root(this, host)
+        nav = BottomNav(this, t, activeTab, { glassRoot }) { picked -> onTab(picked) }
+        shell = FrameLayout(this)
         shell.addView(glassRoot, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
         ))
         shell.addView(nav, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply {
-            leftMargin = dp(12)
-            rightMargin = dp(12)
-            bottomMargin = dp(10) + navBarHeight()
+            leftMargin = dp(18)
+            rightMargin = dp(18)
+            bottomMargin = dp(16) + navBarHeight()
             gravity = Gravity.BOTTOM
         })
+        onboarding = Onboarding(this, t) { nav.refresh() }
         shell.addView(onboarding, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
         ))
         setContentView(shell)
         ui.post { maybeOnboard() }
+        fillHome()
     }
-
-    private fun buildOnboarding(): Onboarding = Onboarding(this, t) { nav.refresh() }
 
     /** Обучение новичка — один раз, до первого входа на главный экран. */
     private fun maybeOnboard() {
@@ -172,90 +209,149 @@ class MainActivity : AppCompatActivity() {
         onboarding.show {
             Onboarding.markDone(this)
             ui.postDelayed({ nav.refresh() }, 120)
+            ui.postDelayed({ UpdateManager.autoCheck(this) }, 600)
         }
     }
 
-    /** Страница-прокрутка без полосы прокрутки: содержимое уходит под плавающее меню. */
     private fun page(): ScrollView = ScrollView(this).apply {
         isVerticalScrollBarEnabled = false
         isHorizontalScrollBarEnabled = false
         overScrollMode = View.OVER_SCROLL_NEVER
         clipToPadding = false
-        setPadding(0, 0, 0, 0)
     }
 
-    private fun navReserve(): Int = dp(84) + navBarHeight()
-
-    private fun show(target: BottomNav.Section) {
-        if (target == BottomNav.Section.SETTINGS) {
-            openSettings()
+    private fun showView(key: String, animate: Boolean = true) {
+        val next = panels[key] ?: return
+        if (viewKey == key && next.visibility == View.VISIBLE) {
+            if (key == "home") fillHome()
             return
         }
-        if (target == section && panels[target]?.visibility == View.VISIBLE) return
-        val from = section
-        val old = panels[from]
-        if (target == BottomNav.Section.HOME) fillHome()
-        section = target
-        val next = panels[target] ?: return
-        val direction = if (target.ordinal >= from.ordinal) 1 else -1
+        val old = panels[viewKey]
+        if (key == "home") fillHome()
+        if (key == "history") renderHistory()
+        if (key == "dict") updateModelChip()
+        viewKey = key
 
         next.animate().cancel()
         next.visibility = View.VISIBLE
-        next.alpha = 0f
-        next.translationX = direction * dp(32).toFloat()
-        next.animate()
-            .alpha(1f)
-            .translationX(0f)
-            .setDuration(240)
-            .setInterpolator(android.view.animation.DecelerateInterpolator())
-            .start()
-
+        next.alpha = if (animate) 0f else 1f
+        next.translationY = if (animate) dp(12).toFloat() else 0f
+        if (animate) {
+            next.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(280)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        }
         if (old != null && old !== next) {
             old.animate().cancel()
             old.animate()
                 .alpha(0f)
-                .translationX(-direction * dp(20).toFloat())
-                .setDuration(180)
+                .translationY(dp(8).toFloat())
+                .setDuration(150)
                 .withEndAction {
                     old.visibility = View.GONE
                     old.alpha = 1f
-                    old.translationX = 0f
+                    old.translationY = 0f
                 }
                 .start()
         }
-        nav.setActive(target, false)
         nav.refresh()
     }
 
-    /** Настройки — отдельный экран: открываем без стандартной анимации перехода. */
-    private fun openSettings() {
-        nav.setActive(section, false)
-        startActivity(Intent(this, SettingsActivity::class.java))
-        overridePendingTransition(0, 0)
+    private fun onTab(target: BottomNav.Section) {
+        if (target == BottomNav.Section.SETTINGS) {
+            nav.setActive(activeTab, false)
+            startActivity(Intent(this, SettingsActivity::class.java))
+            overridePendingTransition(0, 0)
+            return
+        }
+        activeTab = target
+        showView(keyFor(target))
+        nav.setActive(target, false)
     }
+
+    private fun openHelp() {
+        if (viewKey != "help") showView("help")
+    }
+
     override fun onBackPressed() {
-        if (section != BottomNav.Section.HOME) {
-            show(BottomNav.Section.HOME)
+        if (sheet != null) {
+            closeA11ySheet()
+            return
+        }
+        if (viewKey == "help") {
+            showView(keyFor(activeTab), false)
+            return
+        }
+        if (activeTab != BottomNav.Section.HOME || viewKey != "home") {
+            activeTab = BottomNav.Section.HOME
+            showView("home")
+            nav.setActive(BottomNav.Section.HOME, false)
             return
         }
         super.onBackPressed()
     }
 
-    // ---------------- главная ----------------
-    private fun card(): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(14), dp(13), dp(14), dp(13))
-        background = UI.panel(this@MainActivity, t, 18, t.card)
-        elevation = dp(2).toFloat()
+    // ---------------- общие виджеты ----------------
+    private fun glassCard(radius: Number = 26, padH: Int = 16, padV: Int = 15, fill: Int = t.glass): LinearLayout =
+        LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(padH), dp(padV), dp(padH), dp(padV))
+            background = UI.panel(this@MainActivity, t, radius, fill)
+        }
+
+    private fun blockParams(bottom: Int = 12): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(bottom) }
+
+    private fun chipView(text: String, mono: Boolean = false, dotColor: Int? = null): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), 0, dp(10), 0)
+            background = UI.panel(this@MainActivity, t, 13, t.chipBg)
+            minimumHeight = dp(26)
+        }
+        if (dotColor != null) {
+            val dot = View(this).apply { background = circleDrawable(dotColor) }
+            row.addView(dot, LinearLayout.LayoutParams(dp(6), dp(6)).apply { marginEnd = dp(6) })
+        }
+        val tv = if (mono) UI.mono(this, text, 9.5f, t.ink2) else UI.medium(this, text, 10.5f, t.ink2)
+        if (mono) { tv.maxLines = 1; tv.ellipsize = android.text.TextUtils.TruncateAt.END; tv.maxWidth = dp(118) }
+        row.addView(tv)
+        return row
     }
 
-    /** Включена ли наша клавиатура в системе. */
+    private fun modelChip(): LinearLayout = chipView(modelShortName(this), mono = true, dotColor = t.ok).also {
+        modelChipDict = it.getChildAt(it.childCount - 1) as TextView
+    }
+
+    private fun updateModelChip() {
+        if (::modelChipDict.isInitialized) modelChipDict.text = modelShortName(this)
+    }
+
+    private fun circleIconButton(kind: Int, sizeDp: Int, tintColor: Int, desc: String, action: () -> Unit): FrameLayout {
+        val box = FrameLayout(this)
+        box.background = UI.panel(this, t, sizeDp / 2, t.chipBg)
+        box.isClickable = true
+        box.contentDescription = desc
+        val g = GlyphView(this, kind).apply { tint = tintColor }
+        box.addView(g, FrameLayout.LayoutParams(dp(15), dp(15)).apply { gravity = Gravity.CENTER })
+        box.setOnClickListener { Haptics.tap(this); action() }
+        return box
+    }
+
+    // ---------------- главная ----------------
     private fun imeEnabled(): Boolean = runCatching {
         (getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager)
             ?.enabledInputMethodList?.any { it.packageName == packageName } ?: false
     }.getOrDefault(false)
 
     private fun fillHome() {
+        if (!::homeBox.isInitialized) return
         homeBox.removeAllViews()
 
         val mic = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -266,423 +362,512 @@ class MainActivity : AppCompatActivity() {
 
         // шапка
         val head = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(4), dp(8), dp(4), dp(10))
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP
         }
-        head.addView(UI.text(this, "Голосовой ввод", 10.5f, t.ink3).apply { letterSpacing = 0.14f })
-        head.addView(UI.text(
-            this,
-            if (done == 4) "Готово к работе" else "Почти всё готово",
-            22f, t.ink, true,
-        ).apply { setPadding(0, dp(3), 0, dp(7)) })
-        head.addView(statusChip())
-        homeBox.addView(head)
+        val hcol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        hcol.addView(UI.eyebrow(this, "GigaAM · офлайн", t.ink3))
+        hcol.addView(UI.text(this, if (done == 4) "Готово к работе" else "Почти всё готово", 29f, t.ink, true).apply {
+            setPadding(0, dp(7), 0, 0)
+            letterSpacing = -0.02f
+        })
+        head.addView(hcol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(roundIconButton(this, t, G.HELP, 42, "Как это работает") { openHelp() },
+            LinearLayout.LayoutParams(dp(42), dp(42)))
+        homeBox.addView(head, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(14) })
+
+        // герой-карточка со статистикой
+        homeBox.addView(buildHeroCard(), blockParams())
 
         // чек-лист
-        val setup = card()
+        homeBox.addView(buildSetupCard(mic, a11y, overlay, ime, done), blockParams())
+
+        // примеры
+        homeBox.addView(UI.sectionLabel(this, "Где это экономит время", t))
+        homeBox.addView(buildExamples(), LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(14) })
+
+        // баннер помощи
+        homeBox.addView(buildHelpBanner(), blockParams())
+
+        homeBox.addView(UI.text(this, modelShortName(this) + " · всё работает офлайн", 10f, t.ink3).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(6), 0, dp(4))
+        })
+    }
+
+    private fun buildHeroCard(): LinearLayout {
+        val s = Stats.snapshot(this)
+        val card = glassCard(26, 17, 16)
+
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val loaded = AsrEngine.isLoaded()
+        val statusChip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), 0, dp(10), 0)
+            background = UI.panel(this@MainActivity, t, 13, t.chipBg)
+            minimumHeight = dp(26)
+        }
+        val dot = View(this).apply { background = circleDrawable(if (loaded) t.ok else t.ink3) }
+        statusChip.addView(dot, LinearLayout.LayoutParams(dp(6), dp(6)).apply { marginEnd = dp(6) })
+        statusChip.addView(UI.medium(this, if (loaded) "модель загружена" else "модель загружается…", 10.5f, t.ink2))
+        top.addView(statusChip)
+        top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        top.addView(chipView(modelShortName(this), mono = true))
+        card.addView(top)
+
+        val mainRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
+            setPadding(0, dp(13), 0, 0)
+        }
+        val big = UI.gradText(this, if (s.hasData) s.wpm.toString() else "0", 50f, intArrayOf(t.ink, t.accent))
+        mainRow.addView(big)
+        val cap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        cap.addView(UI.medium(this, if (s.hasData) "слова в минуту" else "слов в минуту", 12.5f, t.ink))
+        cap.addView(UI.text(this, "против ${Stats.TYPING_WPM} на клавиатуре", 10.5f, t.ink3).apply {
+            setPadding(0, dp(3), 0, 0)
+        })
+        mainRow.addView(cap, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { leftMargin = dp(12); bottomMargin = dp(4) })
+        card.addView(mainRow)
+
+        val footWrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(13), 0, 0)
+        }
+        footWrap.addView(UI.divider(this, t))
+        val foot = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(11), 0, 0)
+        }
+        val saved = if (s.hasData) (s.savedMs / 60000L).toInt() else 0
+        val c1 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        c1.addView(UI.text(this@MainActivity, if (s.hasData) "≈ $saved мин" else "0 мин", 15f, t.ink, true))
+        c1.addView(UI.text(this@MainActivity, "сэкономлено за неделю", 10f, t.ink3).apply { setPadding(0, dp(3), 0, 0) })
+        val c2 = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        c2.addView(UI.text(this@MainActivity, s.dictations.toString(), 15f, t.ink, true))
+        c2.addView(UI.text(this@MainActivity, "диктовок за неделю", 10f, t.ink3).apply { setPadding(0, dp(3), 0, 0) })
+        foot.addView(c1, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        foot.addView(c2, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        footWrap.addView(foot)
+        card.addView(footWrap)
+
+        val week = UI.WeekBars(this, t, if (s.hasData) s.week else IntArray(7))
+        card.addView(week, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(56),
+        ).apply { topMargin = dp(14) })
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(14), 0, 0)
+        }
+        val b1 = UI.button(this, "Попробовать", t, true, G.MIC) { onTab(BottomNav.Section.DICT) }
+        val b2 = UI.button(this, "История", t, false, G.CLOCK) { onTab(BottomNav.Section.HISTORY) }
+        actions.addView(b1, LinearLayout.LayoutParams(0, dp(44), 1.25f).apply { marginEnd = dp(8) })
+        actions.addView(b2, LinearLayout.LayoutParams(0, dp(44), 1f))
+        card.addView(actions)
+        return card
+    }
+
+    private fun buildSetupCard(mic: Boolean, a11y: Boolean, overlay: Boolean, ime: Boolean, done: Int): LinearLayout {
+        val card = glassCard(26, 16, 14)
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        titles.addView(UI.text(this, "Включите четыре вещи", 13f, t.ink, true))
-        titles.addView(UI.text(this, "Без них кнопка не появится над клавиатурой", 10.5f, t.ink3).apply {
-            setPadding(0, dp(2), 0, 0)
+        titles.addView(UI.medium(this, "Включите четыре вещи", 14f, t.ink))
+        titles.addView(UI.text(this, "Без них кнопка не появится над клавиатурой", 11f, t.ink3).apply {
+            setPadding(0, dp(3), 0, 0)
         })
         top.addView(titles, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         top.addView(RingView(this, t, done, 4), LinearLayout.LayoutParams(dp(46), dp(46)))
-        setup.addView(top)
+        card.addView(top)
 
         val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(10), 0, 0)
+            setPadding(0, dp(6), 0, 0)
+        }
+        fun addSeparator() {
+            val sep = UI.divider(this, t)
+            list.addView(sep)
         }
         list.addView(stepRow(
             done = mic,
             title = "Микрофон",
             subtitle = if (mic) "разрешён приложению" else "нужно разрешить доступ к микрофону",
             action = if (mic) null else "Разрешить",
-        ) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
-        })
+        ) { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) })
+        addSeparator()
         list.addView(stepRow(
             done = a11y,
             title = "Специальные возможности",
-            subtitle = if (a11y) "кнопка появляется у клавиатуры" else "без них кнопки у клавиатуры не будет",
+            subtitle = if (a11y) "кнопка появляется у клавиатуры" else "кнопка появляется у клавиатуры",
             action = if (a11y) null else "Открыть",
-        ) {
-            runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-        })
+        ) { openA11ySheet() })
+        addSeparator()
         list.addView(stepRow(
             done = overlay,
             title = "Поверх других приложений",
-            subtitle = if (overlay) "кнопка видна над любой клавиатурой" else "чтобы кнопка микрофона была видна над любой клавиатурой",
+            subtitle = if (overlay) "кнопка видна над любой клавиатурой" else "чтобы кнопка была видна над любой клавиатурой",
             action = if (overlay) null else "Разрешить",
         ) {
             runCatching {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             }
         })
+        addSeparator()
         list.addView(stepRow(
             done = ime,
             title = "Голосовая клавиатура",
-            subtitle = if (ime) "выбрана в системе — есть как отдельный язык"
-            else "чтобы писать голосом прямо с клавиатуры",
+            subtitle = if (ime) "выбрана в системе — есть как отдельный язык" else "чтобы писать голосом прямо с клавиатуры",
             action = if (ime) null else "Включить",
         ) {
             runCatching { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }
         })
-        setup.addView(list)
-        homeBox.addView(setup, blockParams())
-
-        // статистика
-        homeBox.addView(statsCard(), blockParams())
-
-        // примеры
-        homeBox.addView(UI.sectionLabel(this, "Где это экономит время", t))
-        homeBox.addView(exampleCard(
-            "Ответ в Telegram",
-            "«скинул макет, посмотри до вечера»",
-            "2 секунды вместо 20",
-        ), blockParams())
-        homeBox.addView(exampleCard(
-            "Заметка на ходу",
-            "«купить фильтр, позвонить в сервис»",
-            "руки заняты — говорите",
-        ), blockParams())
-
-        // история
-        val histRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(6), 0, dp(4))
-        }
-        histRow.addView(UI.chip(this, "История", t) { showHistory() },
-            LinearLayout.LayoutParams(0, dp(44), 1f))
-        histRow.addView(View(this), LinearLayout.LayoutParams(dp(8), 1))
-        histRow.addView(UI.chip(this, "Тест голоса", t) { show(BottomNav.Section.TEST) },
-            LinearLayout.LayoutParams(0, dp(44), 1f))
-        homeBox.addView(histRow)
-        homeBox.addView(helpBanner(), blockParams())
-
-        homeBox.addView(UI.text(this, footerText(), 10f, t.ink3).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(14), 0, dp(4))
-        })
-    }
-
-    private fun blockParams() = LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-    ).apply { bottomMargin = dp(10) }
-
-    private fun statusChip(): TextView {
-        val loaded = AsrEngine.isLoaded()
-        return UI.text(
-            this,
-            if (loaded) "●  Офлайн · модель загружена" else "○  Модель загружается…",
-            10.5f,
-            if (loaded) Color.parseColor("#5BD49A") else t.ink3,
-        ).apply {
-            background = UI.radius(this@MainActivity, t.glass, 12, t.stroke)
-            setPadding(dp(11), dp(5), dp(11), dp(5))
-        }
+        card.addView(list)
+        return card
     }
 
     private fun stepRow(done: Boolean, title: String, subtitle: String, action: String?, onClick: () -> Unit): LinearLayout {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(6), 0, dp(6))
+            setPadding(0, dp(10), 0, dp(10))
         }
-        row.addView(UI.text(this, if (done) "✓" else "!", 10f,
-            if (done) Color.parseColor("#5BD49A") else Color.parseColor("#F0B15C"), true).apply {
-            gravity = Gravity.CENTER
-            background = UI.radius(
-                this@MainActivity,
-                if (done) Color.parseColor("#245BD49A") else Color.parseColor("#24F0B15C"),
-                10,
-                if (done) Color.parseColor("#665BD49A") else Color.parseColor("#66F0B15C"),
-            )
-            layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(10) }
-        })
+        val dot = FrameLayout(this).apply {
+            background = circleDrawable(if (done) t.okSoft else t.warnSoft)
+        }
+        if (done) {
+            val g = GlyphView(this, G.CHECK).apply { tint = t.ok }
+            dot.addView(g, FrameLayout.LayoutParams(dp(13), dp(13)).apply { gravity = Gravity.CENTER })
+        } else {
+            dot.addView(UI.text(this@MainActivity, "!", 11.5f, t.warn, true).apply { gravity = Gravity.CENTER })
+        }
+        row.addView(dot, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(10) })
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(UI.text(this, title, 12f, t.ink, true))
-        col.addView(UI.text(this, subtitle, 10f, t.ink3).apply { setPadding(0, dp(2), 0, 0) })
+        col.addView(UI.medium(this, title, 12.5f, t.ink))
+        col.addView(UI.text(this, subtitle, 10.5f, t.ink3).apply { setPadding(0, dp(2), 0, 0) })
         row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         if (action != null) {
-            val b = UI.chip(this, action, t, onClick)
-            b.textSize = 11f
-            row.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply {
-                marginStart = dp(8)
-            })
+            val b = UI.miniButton(this, action, t) { onClick() }
+            row.addView(b, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(30),
+            ).apply { marginStart = dp(8) })
         }
         return row
     }
 
-    private fun statsCard(): LinearLayout {
-        val box = card()
-        val s = Stats.snapshot(this)
-        box.addView(UI.text(this, "Вы говорите быстрее, чем печатаете", 13f, t.ink, true))
-
-        if (!s.hasData) {
-            box.addView(UI.text(
-                this,
-                "Пока нет данных — надиктуйте первую фразу, и здесь появятся цифры.",
-                10.5f, t.ink3,
-            ).apply { setPadding(0, dp(3), 0, dp(9)) })
-            box.addView(UI.chip(this, "Попробовать", t) { show(BottomNav.Section.TEST) },
-                LinearLayout.LayoutParams(dp(150), dp(40)))
-            return box
-        }
-
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.BOTTOM
-            setPadding(0, dp(7), 0, 0)
-        }
-        row.addView(metric(s.wpm.toString(), "слова в минуту"))
-        row.addView(UI.text(this, "  против  ", 10f, t.ink3).apply {
-            setPadding(dp(8), 0, dp(8), dp(16))
-        })
-        row.addView(metric(Stats.TYPING_WPM.toString(), "на клавиатуре"))
-        box.addView(row)
-
-        box.addView(weekBars(s.week), LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(46),
-        ).apply { topMargin = dp(10) })
-
-        val foot = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(8), 0, 0)
-        }
-        foot.addView(UI.text(this, "За неделю: ≈ ${minutes(s.savedMs)} мин", 10f, t.ink3).apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        })
-        foot.addView(UI.text(this, "${s.dictations} диктовок", 10f, t.ink3))
-        box.addView(foot)
-        return box
-    }
-
-    private fun metric(value: String, label: String): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        addView(UI.text(this@MainActivity, value, 26f, t.ink, true))
-        addView(UI.text(this@MainActivity, label, 9.5f, t.ink3).apply { setPadding(0, dp(3), 0, 0) })
-    }
-
-    private fun weekBars(week: IntArray): LinearLayout {
-        val max = (week.maxOrNull() ?: 0).coerceAtLeast(1)
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.BOTTOM
-        }
-        for (value in week) {
-            val h = (dp(46) * value.toFloat() / max).roundToInt().coerceAtLeast(dp(4))
-            val bar = View(this).apply {
-                background = UI.gradient(
-                    this@MainActivity, 5,
-                    if (value == max && value > 0) intArrayOf(t.accent, Color.parseColor("#59C9F5"))
-                    else intArrayOf(Color.parseColor("#8B7BFF"), Color.parseColor("#B46BD8")),
-                )
-            }
-            row.addView(bar, LinearLayout.LayoutParams(0, h, 1f).apply {
-                marginStart = dp(2)
-                marginEnd = dp(2)
-            })
-        }
-        return row
-    }
-
-    private fun exampleCard(title: String, quote: String, note: String): LinearLayout {
-        val box = card()
-        box.addView(UI.text(this, title, 12f, t.ink, true))
-        box.addView(UI.text(this, quote, 10.5f, t.ink2).apply {
-            setPadding(0, dp(3), 0, 0)
-            setTypeface(typeface, Typeface.ITALIC)
-        })
-        box.addView(UI.text(this, note, 10f, t.ink3).apply { setPadding(0, dp(3), 0, 0) })
-        return box
-    }
-
-    private fun footerText(): String {
-        val model = ModelCatalog.selected(this)
-        return (if (model.builtIn) "GigaAM v4" else "GigaAM Multilingual") + " · всё работает офлайн"
-    }
-
-    private fun minutes(ms: Long): Int = (ms / 60000L).toInt()
-
-    // ---------------- история ----------------
-    private fun showHistory() {
-        val items = HistoryStore.all(this)
-        if (items.isEmpty()) {
-            AlertDialog.Builder(this)
-                .setTitle("История")
-                .setMessage("Пока пусто. Надиктуйте что-нибудь — расшифровки появятся здесь.")
-                .setPositiveButton("Понятно", null)
-                .show()
-            return
-        }
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(6), dp(16), dp(6))
-        }
-        val fmt = SimpleDateFormat("d MMM, HH:mm", Locale("ru", "RU"))
-        items.forEach { e ->
-            box.addView(UI.text(this, fmt.format(Date(e.time)), 9f, t.ink3))
-            box.addView(UI.text(this, e.text, 12.5f, t.ink2).apply {
-                setPadding(0, dp(2), 0, 0)
-                isClickable = true
-                setOnClickListener {
-                    copyText(e.text)
-                    Haptics.tap(this@MainActivity)
-                }
-            })
-            box.addView(View(this).apply { setBackgroundColor(t.stroke) }, LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 1,
-            ).apply { topMargin = dp(8); bottomMargin = dp(8) })
-        }
-        val scroll = ScrollView(this).apply {
-            isVerticalScrollBarEnabled = false
+    private fun buildExamples(): View {
+        val h = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
+            clipToPadding = false
         }
-        scroll.addView(box)
-        AlertDialog.Builder(this)
-            .setTitle("Последние диктовки")
-            .setView(scroll)
-            .setPositiveButton("Закрыть", null)
-            .setNegativeButton("Очистить") { _, _ -> HistoryStore.clear(this) }
-            .show()
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun example(title: String, quote: String, note: String) {
+            val c = glassCard(24, 15, 15)
+            c.layoutParams = LinearLayout.LayoutParams(dp(216), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                marginEnd = dp(10)
+            }
+            c.addView(UI.medium(this, title, 12.5f, t.ink))
+            c.addView(UI.text(this, quote, 12f, t.ink2).apply {
+                setPadding(0, dp(6), 0, 0)
+                typeface = Typeface.create(Typeface.DEFAULT, Typeface.ITALIC)
+                setLineSpacing(0f, 1.12f)
+            })
+            c.addView(UI.text(this, note, 10f, t.ink3).apply { setPadding(0, dp(9), 0, 0) })
+            row.addView(c)
+        }
+        example("Ответ в Telegram", "«скинул макет, посмотри до вечера»", "2 секунды вместо 20")
+        example("Заметка на ходу", "«купить фильтр, позвонить в сервис»", "руки заняты — говорите")
+        example("Письмо коллеге", "«привет, скинь финальную версию до шести»", "одна фраза — готовый текст")
+        h.addView(row, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ))
+        return h
     }
 
-    // ---------------- помощь ----------------
-    private fun buildHelp(): View = HelpScreen.build(this, t)
-
-    private fun helpBanner(): View {
+    private fun buildHelpBanner(): LinearLayout {
         val banner = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = UI.panel(this@MainActivity, t, 18, t.card)
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+            background = UI.panel(this@MainActivity, t, 22, t.glass)
             elevation = dp(2).toFloat()
             isClickable = true
         }
+        val ico = FrameLayout(this).apply { background = UI.radius(this@MainActivity, t.softAccent, 12) }
+        val g = GlyphView(this, G.HELP).apply { tint = t.accent }
+        ico.addView(g, FrameLayout.LayoutParams(dp(17), dp(17)).apply { gravity = Gravity.CENTER })
+        banner.addView(ico, LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(12) })
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(UI.text(this, "Помощь", 13f, t.ink, true))
-        col.addView(UI.text(this, "Анимированная инструкция и частые вопросы", 10.5f, t.ink3).apply {
+        col.addView(UI.medium(this, "Как это работает", 12.5f, t.ink))
+        col.addView(UI.text(this, "Анимированная инструкция и 14 частых вопросов", 10.5f, t.ink3).apply {
             setPadding(0, dp(2), 0, 0)
         })
         banner.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        banner.addView(UI.text(this, "›", 20f, t.ink3).apply { gravity = Gravity.CENTER })
+        val chev = GlyphView(this, G.CHEV_R).apply { tint = t.ink3 }
+        banner.addView(chev, LinearLayout.LayoutParams(dp(15), dp(15)))
         banner.setOnClickListener {
             Haptics.tap(this)
-            show(BottomNav.Section.HELP)
+            openHelp()
         }
         return banner
     }
 
-    // ---------------- тест ----------------
-    private fun buildTestPanel(): LinearLayout {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(6), 0, navReserve())
+    // ---------------- шторка «Кнопка у поля ввода» ----------------
+    private fun openA11ySheet() {
+        if (sheet != null) return
+        val overlay = FrameLayout(this).apply { elevation = dp(32).toFloat() }
+        val scrim = View(this).apply {
+            setBackgroundColor(t.scrim)
+            alpha = 0f
+            setOnClickListener { closeA11ySheet() }
         }
-        val head = LinearLayout(this).apply {
+        overlay.addView(scrim, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+        ))
+        val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, dp(4))
+            setPadding(dp(20), dp(10), dp(20), dp(20))
+            background = UI.panel(this@MainActivity, t, 30, if (t.dark) Color.parseColor("#FF0E1526") else Color.parseColor("#FFFFFFFF"))
         }
-        head.addView(UI.text(this, "Тест", 10.5f, t.ink3).apply { letterSpacing = 0.14f })
-        head.addView(UI.text(this, "Проверьте микрофон", 22f, t.ink, true).apply {
-            setPadding(0, dp(3), 0, dp(2))
+        val grab = View(this).apply { background = UI.radius(this@MainActivity, t.stroke2, 2) }
+        card.addView(grab, LinearLayout.LayoutParams(dp(38), dp(4)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            bottomMargin = dp(14)
         })
-        panel.addView(head)
-        panel.addView(UI.text(this, "Скажите фразу ниже и посмотрите скорость.", 11f, t.ink3).apply {
-            setPadding(0, 0, 0, dp(2))
+        card.addView(UI.text(this, "Кнопка у поля ввода", 17f, t.ink, true))
+        card.addView(UI.text(
+            this,
+            "Откройте «Настройки → Специальные возможности → „Голосовой ввод“» и включите переключатель «Кнопка у поля ввода».",
+            12f, t.ink2,
+        ).apply {
+            setPadding(0, dp(9), 0, 0)
+            setLineSpacing(0f, 1.22f)
         })
-        panel.addView(UI.text(this, "«Добрый день! Подтверждаю встречу в четверг в одиннадцать.»", 11f, t.ink3))
+        val note = TextView(this).apply {
+            text = "Если система не даёт включить: «О приложении» → ⋮ → «Разрешить ограниченные настройки»."
+            textSize = 10.5f
+            setTextColor(t.ink3)
+            background = UI.panel(this@MainActivity, t, 14, t.field)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setLineSpacing(0f, 1.2f)
+        }
+        card.addView(note, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dp(11) })
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(16), 0, 0)
+        }
+        val later = UI.button(this, "Позже", t, false, null, 44) { closeA11ySheet() }
+        val open = UI.button(this, "Открыть настройки", t, true, null, 44) {
+            closeA11ySheet()
+            runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        }
+        actions.addView(later, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(8) })
+        actions.addView(open, LinearLayout.LayoutParams(0, dp(44), 1.35f))
+        card.addView(actions)
 
+        overlay.addView(card, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply {
+            gravity = Gravity.BOTTOM
+            leftMargin = dp(12)
+            rightMargin = dp(12)
+            bottomMargin = dp(12) + navBarHeight()
+        })
+        shell.addView(overlay, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+        ))
+        sheet = overlay
+        card.translationY = dp(420).toFloat()
+        card.animate().translationY(0f).setDuration(380).setInterpolator(DecelerateInterpolator()).start()
+        scrim.animate().alpha(1f).setDuration(260).start()
+    }
+
+    private fun closeA11ySheet() {
+        val v = sheet ?: return
+        sheet = null
+        v.animate().alpha(0f).setDuration(180).withEndAction {
+            shell.removeView(v)
+            if (viewKey == "home") fillHome()
+        }.start()
+    }
+
+    // ---------------- диктовка ----------------
+    private fun buildDictPage(): View {
+        val scroll = page()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), statusBarHeight() + dp(8), dp(16), navReserve())
+        }
+
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.TOP
+        }
+        val hcol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        hcol.addView(UI.eyebrow(this, "Тест голоса", t.ink3))
+        hcol.addView(UI.text(this, "Проверьте микрофон", 22f, t.ink, true).apply {
+            setPadding(0, dp(7), 0, 0)
+            letterSpacing = -0.02f
+        })
+        head.addView(hcol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val mChip = modelChip()
+        head.addView(mChip, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = dp(8) })
+        box.addView(head, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(14) })
+
+        box.addView(UI.text(
+            this,
+            "Скажите фразу: «Добрый день! Подтверждаю встречу в четверг в одиннадцать.»",
+            11.5f, t.ink3,
+        ).apply {
+            setLineSpacing(0f, 1.25f)
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(12) })
+
+        val field = glassCard(26, 15, 13)
+        val frow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        frow.addView(UI.eyebrow(this, "Распознано · можно править", t.ink3).apply {
+            textSize = 8.5f
+            letterSpacing = 0.12f
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        frow.addView(circleIconButton(G.COPY, 30, t.ink2, "Скопировать") { copyOut() })
+        field.addView(frow)
         out = EditText(this).apply {
             setTextColor(t.ink)
-            textSize = 15.5f
+            textSize = 16f
             hint = "Здесь появится распознанный текст — его можно править вручную."
             setHintTextColor(t.ink3)
             setBackgroundColor(Color.TRANSPARENT)
-            setPadding(dp(18), dp(14), dp(18), dp(16))
-            gravity = Gravity.TOP
+            setPadding(0, dp(10), 0, dp(6))
+            gravity = Gravity.TOP or Gravity.START
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             setTextIsSelectable(true)
-            setLineSpacing(dp(5).toFloat(), 1f)
-            minLines = 3
+            setLineSpacing(dp(3).toFloat(), 1.08f)
+            includeFontPadding = false
+            minLines = 4
         }
-        val fieldFrame = FrameLayout(this).apply {
-            background = UI.panel(this@MainActivity, t, 28, t.field)
-            elevation = dp(4).toFloat()
+        field.addView(out, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ))
+        box.addView(field, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(11) })
+
+        val wave = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = UI.panel(this@MainActivity, t, 22, t.glass)
+            minimumHeight = dp(62)
+            elevation = dp(2).toFloat()
         }
-        fieldFrame.addView(out, FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
-        ).apply { topMargin = dp(34) })
-        fieldFrame.addView(UI.text(this, "РАСПОЗНАНО · можно править", 10.5f, t.ink3).apply {
-            letterSpacing = 0.06f
-            setPadding(dp(20), dp(14), 0, 0)
-        })
-        panel.addView(fieldFrame, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f,
+        bars = UI.Bars(this, 24, t)
+        wave.addView(bars, LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginEnd = dp(12) })
+        val meta = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.END
+        }
+        timer = UI.mono(this, "0:00", 12f, t.ink, true)
+        meta.addView(timer, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { gravity = Gravity.END })
+        status = UI.text(this, "Нажмите и говорите", 10f, t.ink3).apply {
+            setPadding(0, dp(3), 0, 0)
+            gravity = Gravity.END
+        }
+        meta.addView(status, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { gravity = Gravity.END })
+        wave.addView(meta, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ))
+        box.addView(wave, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(18) })
+
+        orb = UI.RecordOrb(this, t).apply { onRecord = { toggleRecording() } }
+        val orbWrap = FrameLayout(this)
+        orbWrap.addView(orb, FrameLayout.LayoutParams(dp(90), dp(90)).apply { gravity = Gravity.CENTER })
+        box.addView(orbWrap, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(90),
+        ))
+
+        recHint = UI.text(this, "Нажмите, чтобы начать", 11f, t.ink3).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, 0)
+        }
+        box.addView(recHint)
+
+        val mWrap = FrameLayout(this)
+        metrics = UI.medium(this, "", 11f, t.accent).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(13), dp(7), dp(13), dp(7))
+            background = UI.radius(this@MainActivity, t.softAccent, 16, t.softAccentBrd)
+            textSize = 11f
+        }
+        mWrap.addView(metrics, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { gravity = Gravity.CENTER })
+        metricsWrap = mWrap
+        mWrap.visibility = View.GONE
+        box.addView(mWrap, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
         ).apply { topMargin = dp(12) })
 
-        bars = UI.Bars(this, 21, t).apply {
-            background = UI.panel(this@MainActivity, t, 18, t.glass)
-            elevation = dp(3).toFloat()
-        }
-        panel.addView(bars, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply {
-            topMargin = dp(12)
-        })
-
-        capsule = UI.RecordCapsule(this, t).apply { onRecord = { toggleRecording() } }
-        panel.addView(capsule, LinearLayout.LayoutParams(dp(220), dp(58)).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-            topMargin = dp(14)
-        })
-
-        status = UI.text(this, "", 10.5f, t.ink3).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(6), 0, 0)
-            visibility = View.GONE
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-                override fun afterTextChanged(s: Editable?) {
-                    visibility = if (s.isNullOrBlank()) View.GONE else View.VISIBLE
-                }
-            })
-        }
-        panel.addView(status)
-
-        metrics = UI.text(this, "", 11f, t.accent, true).apply {
-            gravity = Gravity.CENTER
-            setPadding(0, dp(4), 0, 0)
-            visibility = View.GONE
-        }
-        panel.addView(metrics)
-
-        val tools = LinearLayout(this).apply {
+        val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(12), 0, 0)
+            setPadding(0, dp(14), 0, 0)
         }
-        tools.addView(UI.chip(this, "Очистить", t) { out.setText("") },
-            LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(8) })
-        tools.addView(UI.chip(this, "Скопировать", t) { copyOut() },
-            LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(8) })
-        tools.addView(UI.chip(this, "Файл записи", t) { saveRecordingFile() },
-            LinearLayout.LayoutParams(0, dp(44), 1f))
-        panel.addView(tools)
-        return panel
+        val clear = UI.button(this, "Очистить", t, false, null, 44) { clearOut() }
+        val copy = UI.button(this, "Скопировать", t, false, null, 44) { copyOut() }
+        val file = UI.button(this, "Файл записи", t, false, null, 44) { saveRecordingFile() }
+        actions.addView(clear, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(8) })
+        actions.addView(copy, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(8) })
+        actions.addView(file, LinearLayout.LayoutParams(0, dp(44), 1f))
+        box.addView(actions)
+
+        box.addView(UI.text(this, modelShortName(this) + " · черновик остаётся на телефоне", 10f, t.ink3).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(20), 0, dp(4))
+        })
+
+        scroll.addView(box, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ))
+        return scroll
     }
 
     // ---------------- запись ----------------
     private fun warmUp() {
-        capsule.isEnabled = false
+        orb.isEnabled = false
         worker.execute {
             val ok = runCatching { AsrEngine.recognizer(applicationContext) }.isSuccess
             ui.post {
-                capsule.isEnabled = true
-                if (!ok) status.text = "Не удалось загрузить модель — посмотрите лог приложения."
+                if (::orb.isInitialized) orb.isEnabled = true
+                if (!ok && ::status.isInitialized) status.text = "Не удалось загрузить модель — посмотрите лог приложения."
+                if (viewKey == "home") fillHome()
             }
         }
     }
@@ -707,26 +892,30 @@ class MainActivity : AppCompatActivity() {
         }
         recorder = rec
         recStart = System.currentTimeMillis()
-        capsule.setRecording(true)
+        orb.setRecording(true)
         bars.active = true
         bars.attachDriver { ((rec.currentDbLevel + 55f) / 45f).coerceIn(0f, 1f) }
-        metrics.visibility = View.GONE
+        metricsWrap.visibility = View.GONE
         status.text = "Слушаю…"
+        recHint.text = "Идёт запись — нажмите, чтобы остановить"
+        timer.text = "0:00"
         ui.post(levelTicker)
     }
 
     private val levelTicker = object : Runnable {
         override fun run() {
             if (recorder == null) return
-            capsule.setElapsed(System.currentTimeMillis() - recStart)
+            val elapsed = System.currentTimeMillis() - recStart
+            val s = elapsed / 1000
+            if (::timer.isInitialized) timer.text = "%d:%02d".format(s / 60, s % 60)
             ui.postDelayed(this, 250)
         }
     }
 
     private fun stopAndTranscribe(rec: AudioRecorder) {
         busy = true
-        capsule.isEnabled = false
-        capsule.setRecording(false)
+        orb.isEnabled = false
+        orb.setRecording(false)
         bars.active = false
         bars.attachDriver(null)
         status.text = "Распознаю на телефоне…"
@@ -736,13 +925,11 @@ class MainActivity : AppCompatActivity() {
             val samples = rec.stop()
             recorder = null
             if (samples.size < 4000) {
-                ui.post { status.text = "Слишком короткая запись"; resetUI() }
-                busy = false
+                ui.post { status.text = "Слишком короткая запись"; resetUI(); busy = false }
                 return@execute
             }
             if (peak < -75f) {
-                ui.post { status.text = "Микрофон молчит — возможно, его заняло другое приложение"; resetUI() }
-                busy = false
+                ui.post { status.text = "Микрофон молчит — возможно, его заняло другое приложение"; resetUI(); busy = false }
                 return@execute
             }
             TextPost.saveRecording(applicationContext, samples, 16000)
@@ -756,7 +943,8 @@ class MainActivity : AppCompatActivity() {
                         Stats.record(applicationContext, r.text, r.audioMs)
                         showMetrics(r)
                         Haptics.success(this)
-                        status.text = ""
+                        status.text = "Готово"
+                        if (viewKey == "history") renderHistory()
                     } else {
                         status.text = "Не расслышал — было %.1f с речи".format(r.audioMs / 1000f)
                     }
@@ -768,17 +956,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showMetrics(r: Transcriber.Result) {
-        val words = r.text.split(Regex("\\s+")).count { it.any { ch -> ch.isLetterOrDigit() } }
+        val words = r.text.split(Regex("\\s+")).count { ch -> ch.any { it.isLetterOrDigit() } }
         val seconds = r.audioMs / 1000f
         if (words <= 0 || seconds < 0.4f) {
-            metrics.visibility = View.GONE
+            metricsWrap.visibility = View.GONE
             return
         }
         val wpm = (words / seconds * 60).roundToInt()
         val faster = (wpm.toFloat() / Stats.TYPING_WPM).coerceAtLeast(1f)
         metrics.text = "%d слов/мин · в %.1f раза быстрее клавиатуры".format(wpm, faster)
-        if (Transcriber.lastInfo.isNotEmpty()) status.text = Transcriber.lastInfo
-        metrics.visibility = View.VISIBLE
+        metricsWrap.visibility = View.VISIBLE
     }
 
     /** Кладёт последнюю запись в папку Music приложения, чтобы её можно было послушать и прислать. */
@@ -795,38 +982,240 @@ class MainActivity : AppCompatActivity() {
         runCatching { src.copyTo(dst, overwrite = true) }
             .onSuccess {
                 Haptics.success(this)
-                status.text = "Запись: ${dst.absolutePath}"
+                Toast.makeText(this, "Запись сохранена: ${dst.name}", Toast.LENGTH_SHORT).show()
+                status.text = "Файл сохранён"
             }
             .onFailure { status.text = "Не удалось сохранить: ${it.message}" }
     }
 
     private fun resetUI() {
-        capsule.isEnabled = true
-        capsule.setRecording(false)
+        orb.isEnabled = true
+        orb.setRecording(false)
         bars.active = false
         bars.attachDriver(null)
+        timer.text = "0:00"
+        if (::recHint.isInitialized) recHint.text = "Нажмите, чтобы начать"
     }
 
-    private fun copyOut() = copyText(out.text.toString())
+    private fun clearOut() {
+        out.setText("")
+        metricsWrap.visibility = View.GONE
+        status.text = "Поле очищено"
+        timer.text = "0:00"
+        Toast.makeText(this, "Поле очищено", Toast.LENGTH_SHORT).show()
+    }
 
-    private fun copyText(text: String) {
+    private fun copyOut() = copyText(out.text.toString(), quiet = false)
+
+    private fun copyText(text: String, quiet: Boolean = true) {
+        if (text.isBlank()) {
+            if (::status.isInitialized && !quiet) status.text = "Нечего копировать"
+            Toast.makeText(this, "Нечего копировать", Toast.LENGTH_SHORT).show()
+            return
+        }
         val clip = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
         clip.setPrimaryClip(ClipData.newPlainText("text", text))
-        status.text = if (text.isBlank()) "Нечего копировать" else "Скопировано — вставьте в любое поле"
-        if (text.isNotBlank()) {
-            Haptics.success(this)
-            ui.postDelayed({ if (status.text == "Скопировано — вставьте в любое поле") status.text = "" }, 1800)
+        Haptics.success(this)
+        if (::status.isInitialized && !quiet) status.text = "Скопировано"
+        Toast.makeText(this, "Скопировано — вставьте в любое поле", Toast.LENGTH_SHORT).show()
+    }
+
+    // ---------------- история ----------------
+    private fun buildHistoryPage(): View {
+        val scroll = page()
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), statusBarHeight() + dp(8), dp(16), navReserve())
+        }
+
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
+        }
+        val hcol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        hcol.addView(UI.eyebrow(this, "Последние 50 расшифровок", t.ink3))
+        hcol.addView(UI.text(this, "История", 29f, t.ink, true).apply {
+            setPadding(0, dp(7), 0, 0)
+            letterSpacing = -0.02f
+        })
+        head.addView(hcol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        histClear = UI.miniButton(this, "Очистить", t, danger = true) { clearHistory() }
+        head.addView(histClear, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(30),
+        ).apply { bottomMargin = dp(4) })
+        box.addView(head, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = dp(14) })
+
+        val search = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(13), 0, dp(13), 0)
+            minimumHeight = dp(44)
+            background = UI.panel(this@MainActivity, t, 16, t.field)
+        }
+        val searchIcon = GlyphView(this, G.SEARCH).apply { tint = t.ink3 }
+        search.addView(searchIcon, LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(9) })
+        histSearch = EditText(this).apply {
+            setTextColor(t.ink)
+            textSize = 12.5f
+            hint = "Поиск по диктовкам"
+            setHintTextColor(t.ink3)
+            setBackgroundColor(Color.TRANSPARENT)
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+            includeFontPadding = false
+            setPadding(0, 0, 0, 0)
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    historyQuery = s?.toString().orEmpty()
+                    renderHistory()
+                }
+            })
+        }
+        search.addView(histSearch, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        box.addView(search, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(44),
+        ).apply { bottomMargin = dp(11) })
+
+        histList = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(15), dp(4), dp(15), dp(4))
+            background = UI.panel(this@MainActivity, t, 24, t.glass)
+            elevation = dp(2).toFloat()
+        }
+        box.addView(histList, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ))
+
+        val empty = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(22), dp(30), dp(22), dp(30))
+            background = UI.panel(this@MainActivity, t, 24, t.glass)
+            visibility = View.GONE
+        }
+        val eIco = FrameLayout(this).apply {
+            background = UI.radius(this@MainActivity, t.chipBg, 16, t.chipBrd)
+        }
+        val eg = GlyphView(this, G.CLOCK).apply { tint = t.ink3 }
+        eIco.addView(eg, FrameLayout.LayoutParams(dp(22), dp(22)).apply { gravity = Gravity.CENTER })
+        empty.addView(eIco, LinearLayout.LayoutParams(dp(46), dp(46)).apply { bottomMargin = dp(10) })
+        empty.addView(UI.medium(this, "Пока пусто", 14f, t.ink).apply { gravity = Gravity.CENTER })
+        empty.addView(UI.text(this, "Надиктуйте что-нибудь — расшифровки появятся здесь.", 12f, t.ink3).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(5), 0, 0)
+        })
+        histEmpty = empty
+        box.addView(empty, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ))
+
+        histFoot = UI.text(this, "Нажмите на строку, чтобы скопировать текст", 10f, t.ink3).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(18), 0, dp(4))
+        }
+        box.addView(histFoot)
+
+        scroll.addView(box, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+        ))
+        return scroll
+    }
+
+    private fun formatHistoryTime(ms: Long): String =
+        SimpleDateFormat("d MMM, HH:mm", Locale("ru", "RU")).format(Date(ms)).uppercase(Locale("ru"))
+
+    private fun renderHistory() {
+        if (!::histList.isInitialized) return
+        val all = HistoryStore.all(this)
+        val q = historyQuery.trim().lowercase()
+        val list = if (q.isEmpty()) all else all.filter {
+            it.text.lowercase().contains(q) || formatHistoryTime(it.time).lowercase().contains(q)
+        }
+        histList.removeAllViews()
+        val isEmpty = all.isEmpty()
+        histEmpty.visibility = if (isEmpty) View.VISIBLE else View.GONE
+        histList.visibility = if (isEmpty) View.GONE else View.VISIBLE
+        histClear.isEnabled = !isEmpty
+        histClear.alpha = if (isEmpty) 0.45f else 1f
+        histFoot.visibility = if (isEmpty) View.GONE else View.VISIBLE
+        if (isEmpty) return
+
+        if (list.isEmpty()) {
+            histList.addView(UI.text(this, "По запросу ничего не найдено", 12f, t.ink3).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(20), 0, dp(20))
+            })
+            histFoot.text = "Нажмите на строку, чтобы скопировать текст"
+            return
+        }
+        histFoot.text = "Нажмите на строку, чтобы скопировать текст"
+        for ((i, e) in list.withIndex()) {
+            if (i > 0) histList.addView(UI.divider(this, t))
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(12), 0, dp(12))
+                isClickable = true
+            }
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            col.addView(UI.mono(this, formatHistoryTime(e.time), 8.5f, t.ink3))
+            col.addView(UI.text(this, e.text, 12.8f, t.ink2).apply {
+                setPadding(0, dp(4), 0, 0)
+                setLineSpacing(0f, 1.18f)
+            })
+            row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val copy = FrameLayout(this).apply {
+                background = UI.radius(this@MainActivity, t.chipBg, 15, t.chipBrd)
+            }
+            val cg = GlyphView(this, G.COPY).apply { tint = t.ink2 }
+            copy.addView(cg, FrameLayout.LayoutParams(dp(14), dp(14)).apply { gravity = Gravity.CENTER })
+            row.addView(copy, LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginStart = dp(10) })
+            row.setOnClickListener {
+                Haptics.tap(this)
+                copyText(e.text)
+            }
+            histList.addView(row)
         }
     }
 
+    private fun clearHistory() {
+        HistoryStore.clear(this)
+        historyQuery = ""
+        histSearch.setText("")
+        renderHistory()
+        Toast.makeText(this, "История очищена", Toast.LENGTH_SHORT).show()
+    }
+
+    // ---------------- жизненный цикл ----------------
     override fun onResume() {
         super.onResume()
         if (::t.isInitialized && UI.isDark(this) != t.dark) {
             recreate()
             return
         }
-        if (section == BottomNav.Section.HOME) fillHome()
-        nav.setActive(section, false)
+        if (!::nav.isInitialized) return
+        nav.setActive(activeTab, false)
+        if (viewKey == "home") fillHome()
+        if (viewKey == "history") renderHistory()
+        if (viewKey == "dict") updateModelChip()
+        nav.refresh()
+        val prompt = updatePrompt ?: UpdatePrompt(this).also { updatePrompt = it }
+        UpdateManager.onChange = { prompt.sync() }
+        prompt.sync()
+        UpdateManager.resumeInstallIfNeeded(this)
+        if (!autoUpdateChecked && !Onboarding.pending(this)) {
+            autoUpdateChecked = true
+            UpdateManager.autoCheck(this)
+        }
+    }
+
+    override fun onPause() {
+        UpdateManager.onChange = null
+        super.onPause()
     }
 
     override fun onDestroy() {
@@ -838,13 +1227,15 @@ class MainActivity : AppCompatActivity() {
         }
         worker.shutdownNow()
         ui.removeCallbacks(levelTicker)
-        bars.active = false
-        bars.attachDriver(null)
+        if (::bars.isInitialized) {
+            bars.active = false
+            bars.attachDriver(null)
+        }
         super.onDestroy()
     }
 }
 
-/** Кольцо прогресса «2 из 3» на главной. */
+/** Кольцо прогресса «3 из 4» на главной. */
 private class RingView(
     context: android.content.Context,
     private val t: UI.Th,
@@ -855,7 +1246,7 @@ private class RingView(
     private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
-        color = t.stroke
+        color = t.track
     }
     private val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -873,7 +1264,7 @@ private class RingView(
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f) return
-        val stroke = w * 0.075f
+        val stroke = w * 0.085f
         track.strokeWidth = stroke
         arc.strokeWidth = stroke
         val pad = stroke
@@ -881,7 +1272,7 @@ private class RingView(
         canvas.drawOval(rect, track)
         val sweep = 360f * done / total.coerceAtLeast(1)
         canvas.drawArc(rect, -90f, sweep, false, arc)
-        label.textSize = w * 0.26f
+        label.textSize = w * 0.25f
         val baseline = h / 2f - (label.descent() + label.ascent()) / 2f
         canvas.drawText("$done/$total", w / 2f, baseline, label)
     }

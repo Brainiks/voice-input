@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <uses-feature
         android:name="android.hardware.microphone"
@@ -43,7 +44,13 @@
         <activity
             android:name=".SettingsActivity"
             android:exported="false"
-            android:label="РќР°СЃС‚СЂРѕР№РєРё"
+            android:label="Настройки"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".HelpActivity"
+            android:exported="false"
+            android:label="Помощь"
             android:windowSoftInputMode="adjustResize" />
 
         <service
@@ -96,6 +103,16 @@
             android:name=".IconProvider"
             android:authorities="ru.local.dictation.icons"
             android:exported="true" />
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
 
     </application>
 

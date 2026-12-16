@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.ResultReceiver
+import android.os.SystemClock
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -24,9 +25,10 @@ class DictationA11y : AccessibilityService() {
 
     private var bubble: CapsuleBubble? = null
     private var target: AccessibilityNodeInfo? = null
+    private var targetDirty = true
     private var recording = false
     private var attempts = 0
-    private var lastRefresh = 0L
+    private var lastRefreshAt = 0L
 
     private var recorder: AudioRecorder? = null
     private var direct = false
@@ -40,21 +42,26 @@ class DictationA11y : AccessibilityService() {
         override fun onReceiveResult(resultCode: Int, resultData: Bundle?) {
             if (!recording) return
             recording = false
-            val text = resultData?.getString(RecordingService.EXTRA_TEXT).orEmpty()
-            bubble?.setMode(CapsuleBubble.Mode.IDLE)
-            if (resultCode == RecordingService.RESULT_OK && text.isNotBlank()) {
-                insert(text)
-            } else if (text.isNotBlank()) {
-                toast(text)
+            runCatching {
+                val text = resultData?.getString(RecordingService.EXTRA_TEXT).orEmpty()
+                bubble?.setMode(CapsuleBubble.Mode.IDLE)
+                if (resultCode == RecordingService.RESULT_OK && text.isNotBlank()) {
+                    insert(text)
+                } else if (text.isNotBlank()) {
+                    toast(text)
+                }
+                scheduleRefresh(400)
             }
-            scheduleRefresh(400)
         }
     }
 
     override fun onServiceConnected() {
         bubble?.hide()
         bubble = null
+        target = null
+        targetDirty = true
         recording = false
+        attempts = 0
         scheduleRefresh(300)
     }
 
@@ -68,15 +75,31 @@ class DictationA11y : AccessibilityService() {
             AccessibilityEvent.TYPE_VIEW_FOCUSED,
             AccessibilityEvent.TYPE_VIEW_CLICKED,
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
-            AccessibilityEvent.TYPE_WINDOWS_CHANGED,
+            AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
+                targetDirty = true
+                scheduleRefresh(120)
+            }
             AccessibilityEvent.TYPE_VIEW_SCROLLED,
-            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
-            AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED -> scheduleRefresh(120)
+            AccessibilityEvent.TYPE_VIEW_TEXT_SELECTION_CHANGED -> {
+                if (SystemClock.uptimeMillis() - lastRefreshAt >= 250L) {
+                    lastRefreshAt = SystemClock.uptimeMillis()
+                    scheduleRefresh(120)
+                }
+            }
         }
     }
 
     override fun onInterrupt() {
         hideBubble()
+    }
+
+    override fun onUnbind(intent: android.content.Intent?): Boolean {
+        ui.removeCallbacksAndMessages(null)
+        bubble?.hide()
+        bubble = null
+        target = null
+        recording = false
+        return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
@@ -98,10 +121,10 @@ class DictationA11y : AccessibilityService() {
      * показывается только со второго тапа.
      */
     private fun retrySoon() {
-        if (attempts >= 20) return
+        if (attempts >= 10) return
         attempts++
         ui.removeCallbacks(refreshRunnable)
-        ui.postDelayed(refreshRunnable, 120)
+        ui.postDelayed(refreshRunnable, 180)
     }
 
     private fun refresh() {
@@ -122,17 +145,27 @@ class DictationA11y : AccessibilityService() {
             hideBubble()
             return false
         }
-        target = inputField()
-        val b = bubble ?: createBubble()
-        val size = UI.dp(this, 56)
+        // Дерево окна тяжёлое: обходим его только когда сменился фокус или кнопки ещё нет.
+        if (targetDirty || target == null) {
+            target = inputField()
+            targetDirty = false
+        }
+        val size = UI.dp(this, 63) + UI.dp(this, 4)
         val metrics = resources.displayMetrics
         val x = (metrics.widthPixels - size - UI.dp(this, 12)).coerceAtLeast(0)
         var y = keyboard - size - UI.dp(this, 12)
         y = y.coerceIn(UI.dp(this, 8), (metrics.heightPixels - size - UI.dp(this, 8)).coerceAtLeast(UI.dp(this, 8)))
-        if (b.isShown) b.reposition(x, y) else b.show(x, y)
+        val b = bubble
+        if (b != null && b.isShown) {
+            b.reposition(x, y)
+        } else {
+            val created = b ?: createBubble()
+            created.show(x, y)
+        }
         // Страховка на случай, если система не пришлёт событие о закрытии клавиатуры.
+        // Проверка редкая и дешёвая: полный обход дерева не повторяется.
         ui.removeCallbacks(refreshRunnable)
-        ui.postDelayed(refreshRunnable, 700)
+        ui.postDelayed(refreshRunnable, 1200)
         return true
     }
     private fun createBubble(): CapsuleBubble {
@@ -153,6 +186,7 @@ class DictationA11y : AccessibilityService() {
     private fun hideBubble() {
         bubble?.hide()
         target = null
+        targetDirty = true
     }
 
     /** Поле для вставки. Может быть null — тогда текст уйдёт в буфер обмена с подсказкой. */
@@ -264,16 +298,25 @@ class DictationA11y : AccessibilityService() {
         recorder = null
         bubble?.setMode(CapsuleBubble.Mode.BUSY)
         worker.execute {
-            val samples = rec.stop()
-            val res = runCatching { Transcriber.transcribe(applicationContext, samples) }.getOrNull()
-            val text = res?.text.orEmpty()
-            if (res != null && text.isNotBlank()) Stats.record(applicationContext, text, res.audioMs)
+            val text = try {
+                val samples = rec.stop()
+                val res = runCatching { Transcriber.transcribe(applicationContext, samples) }.getOrNull()
+                val value = res?.text.orEmpty()
+                if (res != null && value.isNotBlank()) {
+                    runCatching { Stats.record(applicationContext, value, res.audioMs) }
+                }
+                value
+            } catch (_: Throwable) {
+                ""
+            }
             ui.post {
-                recording = false
-                bubble?.setMode(CapsuleBubble.Mode.IDLE)
-                bubble?.levelProvider = { RecordingService.level }
-                if (text.isNotBlank()) insert(text) else toast("Не расслышал")
-                scheduleRefresh(300)
+                runCatching {
+                    recording = false
+                    bubble?.setMode(CapsuleBubble.Mode.IDLE)
+                    bubble?.levelProvider = { RecordingService.level }
+                    if (text.isNotBlank()) insert(text) else toast("Не расслышал")
+                    scheduleRefresh(300)
+                }
             }
         }
     }

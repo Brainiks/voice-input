@@ -46,8 +46,10 @@ class CapsuleBubble(
 
     private val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val prefs = context.getSharedPreferences("dictation", Context.MODE_PRIVATE)
-    private val circle = dp(56)
-    private val capsule = dp(196)
+    private val circle = dp(63)
+    private val capsule = dp(186)
+    /** Небольшой запас, чтобы кромка не обрезалась по краю окна. */
+    private val pad = dp(2)
     private var view: Surface? = null
     private var lp: WindowManager.LayoutParams? = null
     private var mode = Mode.IDLE
@@ -65,8 +67,8 @@ class CapsuleBubble(
         if (windowType == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY && !canDraw(context)) return
         val v = Surface(context)
         val params = WindowManager.LayoutParams(
-            circle,
-            circle,
+            circle + pad * 2,
+            circle + pad * 2,
             windowType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -139,8 +141,9 @@ class CapsuleBubble(
             return
         }
         anim = ValueAnimator.ofFloat(expand, target).apply {
-            duration = 210
-            interpolator = DecelerateInterpolator()
+            duration = if (target > expand) 375L else 275L
+            interpolator = if (target > expand) DecelerateInterpolator()
+            else android.view.animation.AccelerateDecelerateInterpolator()
             addUpdateListener {
                 expand = it.animatedValue as Float
                 resize()
@@ -177,6 +180,8 @@ class CapsuleBubble(
     private inner class Surface(c: Context) : View(c) {
 
         private var modeNow: Mode = Mode.IDLE
+        /** Последний «живой» режим: во время сворачивания капсула дорисовывается им, без рывка. */
+        private var lastLiveMode: Mode = Mode.RECORDING
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val tmp = RectF()
         private val path = Path()
@@ -208,9 +213,6 @@ class CapsuleBubble(
         }
 
         private val dark = UI.isDark(context)
-        private val glassTop = if (dark) Color.parseColor("#B81B2231") else Color.parseColor("#E6FFFFFF")
-        private val glassBottom = if (dark) Color.parseColor("#7A0B0F17") else Color.parseColor("#B8E9EEF8")
-        private val rim = if (dark) Color.parseColor("#38FFFFFF") else Color.parseColor("#29122037")
         private val micColors = if (dark) {
             intArrayOf(Color.parseColor("#8DE2FF"), Color.parseColor("#A98CFF"), Color.parseColor("#F08BFF"))
         } else {
@@ -219,8 +221,8 @@ class CapsuleBubble(
         private val crossColor = if (dark) Color.parseColor("#FF8E8E") else Color.parseColor("#D9465C")
         private val checkColor = if (dark) Color.parseColor("#79E6AC") else Color.parseColor("#1E9E63")
 
-        private val sideR = dpf(18f)
-        private val sideInset = dpf(28f)
+        private val sideR = dpf(15f)
+        private val sideInset = dpf(26f)
 
         init {
             contentDescription = "Голосовой ввод"
@@ -229,70 +231,97 @@ class CapsuleBubble(
 
         fun applyMode(m: Mode) {
             modeNow = m
+            if (m != Mode.IDLE) lastLiveMode = m
             invalidate()
         }
 
         override fun onDraw(canvas: Canvas) {
-            val h = height.toFloat()
-            val cy = h / 2f
             val k = expand.coerceIn(0f, 1f)
-            val w = width.toFloat()
+            val contentW = width - padf * 2
+            val contentH = height - padf * 2
+            if (contentW <= 0f || contentH <= 0f) return
 
-            if (modeNow == Mode.IDLE) {
-                drawShell(canvas, 0f, w, h, 1f, recording = false)
-                drawMic(canvas, w / 2f, cy, 1f)
-                if (pressed != 0) drawPress(canvas, w / 2f, cy, 1f, dpf(24f))
-                return
+            canvas.save()
+            canvas.translate(padf, padf)
+
+            val cy = contentH / 2f
+            val live = ((k - 0.30f) / 0.70f).coerceIn(0f, 1f)
+            val micK = (1f - k * 2.4f).coerceIn(0f, 1f)
+
+            // при сворачивании дорисовываем прежний «живой» режим, чтобы не было рывка
+            val visualMode = if (modeNow == Mode.IDLE && k > 0.02f) lastLiveMode else modeNow
+            val recording = visualMode == Mode.RECORDING
+
+            val radius = contentH * 0.30f + (contentH / 2f - contentH * 0.30f) * k
+            drawGlass(canvas, contentW, contentH, radius, k, recording)
+
+            if (micK > 0.01f) {
+                val s = contentH / dpf(56f) * (0.88f + 0.12f * micK)
+                canvas.save()
+                canvas.scale(s, s, contentW / 2f, cy)
+                drawMic(canvas, contentW / 2f, cy, micK)
+                canvas.restore()
             }
 
-            val live = ((k - 0.45f) / 0.55f).coerceIn(0f, 1f)
-            drawShell(canvas, 0f, w, h, k, recording = modeNow == Mode.RECORDING)
-
-            val leftCx = sideInset
-            val rightCx = w - sideInset
-            drawSide(canvas, leftCx, cy, live * if (modeNow == Mode.BUSY) 0.45f else 1f, cancel = true)
-            drawSide(canvas, rightCx, cy, live * if (modeNow == Mode.BUSY) 0.4f else 1f, cancel = false)
-
-            if (modeNow == Mode.RECORDING) {
-                drawBars(canvas, w / 2f, cy, live)
-            } else {
-                drawSpinner(canvas, w / 2f, cy, live)
+            if (live > 0.01f) {
+                drawSide(canvas, sideInset, cy, live * if (visualMode == Mode.BUSY) 0.45f else 1f, cancel = true)
+                drawSide(canvas, contentW - sideInset, cy, live * if (visualMode == Mode.BUSY) 0.35f else 1f, cancel = false)
+                if (recording) drawBars(canvas, contentW / 2f, cy, live) else drawSpinner(canvas, contentW / 2f, cy, live)
             }
 
-            if (pressed == 1) drawPress(canvas, leftCx, cy, live, sideR)
-            if (pressed == 3) drawPress(canvas, rightCx, cy, live, sideR)
-            postInvalidateDelayed(50)
+            if (live > 0.01f) {
+                if (pressed == 1) drawPress(canvas, sideInset, cy, live, sideR)
+                if (pressed == 3) drawPress(canvas, contentW - sideInset, cy, live, sideR)
+            } else if (pressed != 0) {
+                drawPress(canvas, contentW / 2f, cy, 1f, contentH / 2f)
+            }
+
+            canvas.restore()
+            if (modeNow != Mode.IDLE || pressed != 0) postInvalidateDelayed(40)
         }
 
-        private fun drawShell(canvas: Canvas, left: Float, right: Float, h: Float, k: Float, recording: Boolean) {
-            if (k <= 0.01f) return
-            val a = (255 * k).toInt().coerceIn(0, 255)
-            val r = h / 2f
+        private val padf: Float get() = pad.toFloat()
 
+        /**
+         * Общий фон кнопки и капсулы: тёмная полупрозрачная основа,
+         * фиолетово-розовый градиент, блик сверху и тонкая кромка.
+         * Радиус плавно переходит от скруглённого квадрата к пилюле.
+         */
+        private fun drawGlass(canvas: Canvas, w: Float, h: Float, r: Float, k: Float, recording: Boolean) {
+            tmp.set(0f, 0f, w, h)
             paint.style = Paint.Style.FILL
             paint.shader = null
-            paint.color = Color.parseColor("#33000000")
-            paint.alpha = (70 * k).toInt().coerceIn(0, 255)
-            tmp.set(left, dpf(3f), right, h + dpf(3f))
+
+            // тёмная полупрозрачная основа
+            paint.color = Color.parseColor(if (dark) "#64141028" else "#75141028")
             canvas.drawRoundRect(tmp, r, r, paint)
 
+            // фиолетово-розовый градиент поверх — вместо ореола
             paint.shader = LinearGradient(
-                left, 0f, right, h,
-                if (recording) intArrayOf(Color.parseColor("#9E2B2430"), Color.parseColor("#7A141820"))
-                else intArrayOf(glassTop, glassBottom),
+                0f, 0f, w, h,
+                if (recording) intArrayOf(Color.parseColor("#66FF5B7A"), Color.parseColor("#4AC026D3"))
+                else intArrayOf(Color.parseColor("#666E5BFF"), Color.parseColor("#4AC026D3")),
                 null, Shader.TileMode.CLAMP,
             )
-            paint.alpha = a
-            tmp.set(left, 0f, right, h)
             canvas.drawRoundRect(tmp, r, r, paint)
-
             paint.shader = null
+
+            // блик сверху
+            paint.shader = LinearGradient(
+                0f, 0f, 0f, h * 0.55f,
+                intArrayOf(Color.parseColor("#2CFFFFFF"), Color.TRANSPARENT),
+                null, Shader.TileMode.CLAMP,
+            )
+            canvas.drawRoundRect(tmp, r, r, paint)
+            paint.shader = null
+
+            // кромка
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = dpf(1f)
-            paint.color = if (recording) Color.parseColor("#73FF5B6E") else rim
-            paint.alpha = a
-            tmp.set(left + dpf(0.5f), dpf(0.5f), right - dpf(0.5f), h - dpf(0.5f))
+            paint.color = Color.parseColor(if (recording) "#A1FF8FA3" else "#4AFFFFFF")
+            tmp.set(dpf(0.5f), dpf(0.5f), w - dpf(0.5f), h - dpf(0.5f))
             canvas.drawRoundRect(tmp, r, r, paint)
+
             paint.alpha = 255
             paint.style = Paint.Style.FILL
         }
@@ -305,17 +334,17 @@ class CapsuleBubble(
                 micColors, null, Shader.TileMode.CLAMP,
             )
             paint.alpha = a
-            tmp.set(cx - dpf(3.9f), cy - dpf(9.8f), cx + dpf(3.9f), cy + dpf(2.8f))
-            canvas.drawRoundRect(tmp, dpf(3.9f), dpf(3.9f), paint)
+            tmp.set(cx - dpf(4.3f), cy - dpf(10.4f), cx + dpf(4.3f), cy + dpf(3.2f))
+            canvas.drawRoundRect(tmp, dpf(4.3f), dpf(4.3f), paint)
 
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = dpf(2.2f)
+            paint.strokeWidth = dpf(2.4f)
             paint.strokeCap = Paint.Cap.ROUND
             path.reset()
-            tmp.set(cx - dpf(7.2f), cy - dpf(3.2f), cx + dpf(7.2f), cy + dpf(7.4f))
+            tmp.set(cx - dpf(8.4f), cy - dpf(3.6f), cx + dpf(8.4f), cy + dpf(7.8f))
             path.addArc(tmp, 14f, 152f)
             canvas.drawPath(path, paint)
-            canvas.drawLine(cx, cy + dpf(7f), cx, cy + dpf(10.6f), paint)
+            canvas.drawLine(cx, cy + dpf(7.4f), cx, cy + dpf(11.2f), paint)
 
             paint.shader = null
             paint.alpha = 255
@@ -337,20 +366,20 @@ class CapsuleBubble(
             paint.alpha = (46 * k).toInt().coerceIn(0, 255)
             canvas.drawCircle(cx, cy, sideR, paint)
 
-            paint.strokeWidth = dpf(2.2f)
+            paint.strokeWidth = dpf(2f)
             paint.strokeCap = Paint.Cap.ROUND
             paint.strokeJoin = Paint.Join.ROUND
             paint.color = if (cancel) crossColor else checkColor
             paint.alpha = a
             if (cancel) {
-                val d = dpf(5.2f)
+                val d = dpf(4.2f)
                 canvas.drawLine(cx - d, cy - d, cx + d, cy + d, paint)
                 canvas.drawLine(cx + d, cy - d, cx - d, cy + d, paint)
             } else {
                 path.reset()
-                path.moveTo(cx - dpf(6.2f), cy + dpf(0.4f))
-                path.lineTo(cx - dpf(1.4f), cy + dpf(5.2f))
-                path.lineTo(cx + dpf(6.4f), cy - dpf(5.2f))
+                path.moveTo(cx - dpf(5.2f), cy + dpf(0.3f))
+                path.lineTo(cx - dpf(1.2f), cy + dpf(4.4f))
+                path.lineTo(cx + dpf(5.4f), cy - dpf(4.4f))
                 canvas.drawPath(path, paint)
             }
             paint.alpha = 255
@@ -361,14 +390,14 @@ class CapsuleBubble(
             if (k <= 0.01f) return
             val level = (levelProvider?.invoke() ?: 0f).coerceIn(0f, 1f)
             phase += 0.22f
-            val bw = dpf(2.8f)
-            val gap = dpf(2.4f)
+            val bw = dpf(2.6f)
+            val gap = dpf(2.1f)
             val total = heights.size * bw + (heights.size - 1) * gap
             var x = cx - total / 2f
 
             paint.style = Paint.Style.FILL
             paint.shader = LinearGradient(
-                cx, cy - dpf(9f), cx, cy + dpf(9f),
+                cx, cy - dpf(8f), cx, cy + dpf(8f),
                 micColors, null, Shader.TileMode.CLAMP,
             )
             paint.alpha = (255 * k).toInt().coerceIn(0, 255)
@@ -376,7 +405,7 @@ class CapsuleBubble(
                 val wobble = 0.35f + 0.65f * abs(sin(phase + i * 0.9f))
                 val v = (0.16f + level * wobble).coerceIn(0.08f, 1f)
                 heights[i] += (v - heights[i]) * 0.3f
-                val bh = dpf(4f) + heights[i] * dpf(14f)
+                val bh = dpf(3.5f) + heights[i] * dpf(11f)
                 tmp.set(x, cy - bh / 2f, x + bw, cy + bh / 2f)
                 canvas.drawRoundRect(tmp, bw / 2f, bw / 2f, paint)
                 x += bw + gap
@@ -389,11 +418,11 @@ class CapsuleBubble(
             if (k <= 0.01f) return
             val angle = (System.currentTimeMillis() / 4 % 360).toFloat()
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = dpf(2.4f)
+            paint.strokeWidth = dpf(2.2f)
             paint.strokeCap = Paint.Cap.ROUND
             paint.color = if (dark) Color.WHITE else Color.parseColor("#3C4757")
             paint.alpha = (255 * k).toInt().coerceIn(0, 255)
-            tmp.set(cx - dpf(8f), cy - dpf(8f), cx + dpf(8f), cy + dpf(8f))
+            tmp.set(cx - dpf(7f), cy - dpf(7f), cx + dpf(7f), cy + dpf(7f))
             path.reset()
             path.addArc(tmp, angle, 250f)
             canvas.drawPath(path, paint)
@@ -516,13 +545,15 @@ class CapsuleBubble(
         }
 
         private fun zoneAt(x: Float, y: Float): Int {
-            val cy = height / 2f
+            val contentH = height - padf * 2
+            val cy = padf + contentH / 2f
             if (modeNow == Mode.IDLE) {
-                return if (hypot(x - width / 2f, y - cy) <= circle / 2f + dpf(6f)) 2 else 0
+                return if (hypot(x - width / 2f, y - cy) <= circle / 2f + dpf(8f)) 2 else 0
             }
             if (modeNow == Mode.BUSY) return 0
-            if (hypot(x - sideInset, y - cy) <= sideR + dpf(6f)) return 1
-            if (hypot(x - (width - sideInset), y - cy) <= sideR + dpf(6f)) return 3
+            val contentW = width - padf * 2
+            if (hypot(x - (padf + sideInset), y - cy) <= sideR + dpf(6f)) return 1
+            if (hypot(x - (padf + contentW - sideInset), y - cy) <= sideR + dpf(6f)) return 3
             return 0
         }
 
@@ -551,3 +582,4 @@ class CapsuleBubble(
         fun canDraw(context: Context): Boolean = Settings.canDrawOverlays(context)
     }
 }
+

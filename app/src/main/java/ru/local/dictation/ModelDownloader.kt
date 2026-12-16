@@ -39,6 +39,7 @@ object ModelDownloader {
             val error = runCatching { downloadAll(app, spec, dir) }
                 .getOrElse { "Сбой: ${it.message ?: it.javaClass.simpleName}" }
             val ok = error.isEmpty()
+            if (!ok) AppLog.log(app, "model", "Загрузка ${spec.id}: $error")
             prefs(app).edit()
                 .putBoolean("dl_busy_${spec.id}", false)
                 .putBoolean("dl_failed_${spec.id}", !ok)

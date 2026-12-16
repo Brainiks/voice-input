@@ -1,4 +1,4 @@
-plugins {
+﻿plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
@@ -11,8 +11,8 @@ android {
         applicationId = "ru.local.dictation"
         minSdk = 26
         targetSdk = 35
-        versionCode = 36
-        versionName = "1.36"
+        versionCode = 45
+        versionName = "1.45"
         ndk {
             abiFilters += listOf("x86_64", "arm64-v8a")
         }

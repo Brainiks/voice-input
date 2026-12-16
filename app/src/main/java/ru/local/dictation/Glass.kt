@@ -4,6 +4,7 @@ import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RenderEffect
@@ -92,15 +93,44 @@ class GlassBackdrop(
         val live = drawLiveBlur(canvas)
         if (!live) drawSnapshot(canvas)
 
+        // лёгкая синеватая подложка, чтобы текст читался поверх размытого фона
         tintPaint.shader = null
-        tintPaint.color = if (t.dark) Color.argb(0x3D, 0x0C, 0x0F, 0x16) else Color.argb(0x33, 0xFF, 0xFF, 0xFF)
+        tintPaint.color = if (t.dark) Color.argb(0x4D, 0x08, 0x0E, 0x1E) else Color.argb(0x59, 0xFF, 0xFF, 0xFF)
         canvas.drawRect(rect, tintPaint)
+
+        // диагональный стеклянный блик (как linear-gradient(150deg, white .15 → .03))
+        val sheen = if (t.dark) 0x30 else 0x8C
+        tintPaint.shader = LinearGradient(
+            rect.left, rect.top, rect.right, rect.bottom,
+            intArrayOf(Color.argb(sheen, 255, 255, 255), Color.argb(0x0A, 255, 255, 255)),
+            null, Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(rect, tintPaint)
+
+        // внутренний блик по верхней кромке
+        val hiH = minOf(rect.height() * 0.45f, UI.dp(owner.context, 26).toFloat())
+        tintPaint.shader = LinearGradient(
+            0f, rect.top, 0f, rect.top + hiH,
+            intArrayOf(t.glassHi, 0x00FFFFFF), null, Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(rect.left, rect.top, rect.right, rect.top + hiH, tintPaint)
 
         canvas.restore()
 
+        strokePaint.shader = null
         strokePaint.strokeWidth = UI.dp(owner.context, 1).toFloat()
-        strokePaint.color = t.stroke2
+        strokePaint.color = t.glassBrd
         canvas.drawRoundRect(rect, radius, radius, strokePaint)
+
+        canvas.save()
+        canvas.clipRect(bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), bounds.top + radius * 0.6f + UI.dp(owner.context, 2))
+        strokePaint.color = t.glassHi
+        strokePaint.strokeWidth = UI.dp(owner.context, 1.1f).toFloat()
+        val edge = RectF(rect)
+        val inset = UI.dp(owner.context, 0.6f).toFloat()
+        edge.inset(inset, inset)
+        canvas.drawRoundRect(edge, radius - inset, radius - inset, strokePaint)
+        canvas.restore()
     }
 
     /** Живое размытие: содержимое записывается в RenderNode и размывается на GPU. */
@@ -127,7 +157,7 @@ class GlassBackdrop(
             root.draw(rec)
             n.endRecording()
 
-            val r = UI.dp(owner.context, 22).toFloat()
+            val r = UI.dp(owner.context, 19).toFloat()
             if (r != effectRadius) {
                 effectRadius = r
                 n.setRenderEffect(RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP))
@@ -191,7 +221,7 @@ class GlassBackdrop(
                     owner.alpha = prevAlpha
                     capturing = false
                     if (result == PixelCopy.SUCCESS) {
-                        blur(bmp, 3, 9)
+                        blur(bmp, 3, 7)
                         shot?.recycle()
                         shot = bmp
                         owner.invalidate()

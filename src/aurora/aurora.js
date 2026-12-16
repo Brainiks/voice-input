@@ -192,7 +192,7 @@
     setRecordPressed(false);
     demoWave && demoWave.classList.remove('is-recording');
     setDemoState('Готово · можно править', false);
-    if (demoStamp) demoStamp.textContent = 'РАСПОЗНАНО · 0,8 С · МОЖНО ПРАВИТЬ';
+    if (demoStamp) demoStamp.textContent = 'РАСПОЗНАНО · МОЖНО ПРАВИТЬ';
     if (demoTime) { demoTime.hidden = true; demoTime.textContent = '0:00'; }
     history.unshift({ time: '11:24', text: text });
     history = history.slice(0, 6);

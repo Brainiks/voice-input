@@ -321,10 +321,10 @@ object HelpScreen {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, UI.dp(w, 9), 0, UI.dp(w, 9))
         }
-        val num = UI.text(w, if (done) "✓" else n.toString(), 10.5f, Color.WHITE, true).apply {
+        val num = UI.text(w, if (done) "✓" else n.toString(), 10.5f, t.gradInk, true).apply {
             gravity = Gravity.CENTER
-            background = if (done) UI.radius(w, Color.parseColor("#2FA36B"), 12)
-            else UI.gradient(w, 12, intArrayOf(Color.parseColor("#6E5BFF"), Color.parseColor("#C026D3")))
+            background = if (done) UI.radius(w, t.ok, 12)
+            else UI.gradient(w, 12, intArrayOf(t.gradStart, t.gradEnd))
         }
         row.addView(num, LinearLayout.LayoutParams(UI.dp(w, 24), UI.dp(w, 24)).apply {
             marginEnd = UI.dp(w, 10)

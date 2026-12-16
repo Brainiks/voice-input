@@ -1,4 +1,4 @@
-package ru.local.dictation
+﻿package ru.local.dictation
 
 import android.Manifest
 import android.content.Context
@@ -226,7 +226,7 @@ class Onboarding(
             gravity = Gravity.CENTER
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.parseColor("#6E5BFF"), Color.parseColor("#9B5BFF"), Color.parseColor("#C026D3")),
+                intArrayOf(t.gradStart, t.gradEnd),
             ).apply { cornerRadius = dp(21).toFloat() }
             elevation = dp(6).toFloat()
             setOnClickListener { toggleTest() }
@@ -293,7 +293,7 @@ class Onboarding(
                 activity.requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), PERM)
             }
         }
-        micHint.setTextColor(if (ok) Color.parseColor("#5BD49A") else t.ink3)
+        micHint.setTextColor(if (ok) t.ok else t.ink3)
     }
 
     private fun openSettingsScreen(action: String) {
@@ -340,7 +340,7 @@ class Onboarding(
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 if (accent) {
-                    colors = intArrayOf(Color.parseColor("#6E5BFF"), Color.parseColor("#C026D3"))
+                    colors = intArrayOf(t.gradStart, t.gradEnd)
                     gradientType = GradientDrawable.LINEAR_GRADIENT
                     orientation = GradientDrawable.Orientation.TL_BR
                 } else setColor(Color.parseColor("#2F3540"))
@@ -385,7 +385,7 @@ class Onboarding(
             gravity = Gravity.CENTER
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.parseColor("#6E5BFF"), Color.parseColor("#9B5BFF"), Color.parseColor("#C026D3")),
+                intArrayOf(t.gradStart, t.gradEnd),
             ).apply { cornerRadius = dp(23).toFloat() }
             setOnClickListener {
                 Haptics.tap(activity)
@@ -496,7 +496,7 @@ class Onboarding(
     private fun buildBackground(): android.graphics.drawable.Drawable {
         val base = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            if (t.dark) intArrayOf(Color.parseColor("#06080C"), Color.parseColor("#080A10"))
+            if (t.dark) intArrayOf(Color.parseColor("#070B16"), Color.parseColor("#070B16"))
             else intArrayOf(Color.parseColor("#F7F9FD"), Color.parseColor("#FFFFFF")),
         )
         return object : android.graphics.drawable.Drawable() {
@@ -510,13 +510,13 @@ class Onboarding(
                 val a = if (t.dark) 0x2E else 0x22
                 paint.shader = android.graphics.RadialGradient(
                     0f, 0f, w * 0.95f,
-                    intArrayOf(Color.argb(a, 0x2E, 0x6B, 0xFF), Color.TRANSPARENT),
+                    intArrayOf(Color.argb(a, 0x4C, 0x6D, 0xFF), Color.TRANSPARENT),
                     null, android.graphics.Shader.TileMode.CLAMP,
                 )
                 canvas.drawRect(bounds, paint)
                 paint.shader = android.graphics.RadialGradient(
                     w, h, w * 0.95f,
-                    intArrayOf(Color.argb(a, 0xA0, 0x4B, 0xFF), Color.TRANSPARENT),
+                    intArrayOf(Color.argb(a, 0x8B, 0x6B, 0xFF), Color.TRANSPARENT),
                     null, android.graphics.Shader.TileMode.CLAMP,
                 )
                 canvas.drawRect(bounds, paint)

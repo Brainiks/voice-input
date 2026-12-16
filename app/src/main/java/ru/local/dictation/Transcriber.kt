@@ -37,6 +37,7 @@ object Transcriber {
         val attempt = runCatching { decodeInto(AsrEngine.recognizer(context), parts, sb) }
         if (attempt.isFailure) {
             android.util.Log.w("Transcriber", "decode failed: ${attempt.exceptionOrNull()?.message}")
+            AppLog.log(context, "asr", "Ошибка распознавания", attempt.exceptionOrNull())
             if (AsrEngine.usingAssets(context)) {
                 runCatching {
                     AsrEngine.forceFileMode(context)

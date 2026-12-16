@@ -7,6 +7,7 @@ class VoiceInputApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppLog.init(this)
         AsrEngine.prewarmOnLaunchIfEnabled(this)
         if (KeepAliveService.enabled(this)) {
             runCatching { KeepAliveService.start(this) }
